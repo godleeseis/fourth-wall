@@ -62,33 +62,42 @@ function readLink(s) {
   return { title: last || wiki || site, site, wiki, url: u.href };
 }
 
-const LOOKKEYS = () => `"scene": the setting that suits best, one of ${KINDS.join(', ')}; "time": one of ${TIMES.join(', ')}; "color": signature colour as #rrggbb, mid-bright; "accent": second colour as #rrggbb;
-"openings": exactly 3 of {"title","text"}: different ways to start, 80 to 160 words each, using the LINE FORMAT with \\n between lines, addressing the reader as you, never deciding what the reader says or does, and ending on something to answer.`;
-const VOICEKEYS = `"gender" (short, with pronouns if known); "acts": one {"when","does"} for each of these situations: ${SITUATIONS.join('; ')} ("does" is 15 to 40 words of specific behaviour, not adjectives); "voice" (sentence length, vocabulary, tics, how it changes when angry, amused or cornered, what they would never say),"habits","thoughts" (what their inner voice is like),"wants","knows": strings of 40 to 110 words; "mistakes": 3 to 6 of {"text"}, things people usually get wrong when writing them; "lines": 6 of {"text"}, brand-new lines that nail the voice in different moods;`;
+const ART = () => `"scene": the setting that suits best, one of ${KINDS.join(', ')}; "time": one of ${TIMES.join(', ')}; "color": signature colour as #rrggbb, mid-bright; "accent": second colour as #rrggbb`;
+// Every box on a card, and what belongs in it.
+const BOXES = {
+  char: {
+    role: 'under 8 words', tagline: 'one line that makes someone want to talk to them', age: '"adult", "minor" or "unclear", judged by canon at this point in the story', gender: 'short, with pronouns if known', point: 'one sentence: where they are in their story',
+    looks: '40 to 90 words', personality: '80 to 150 words, contradictions included, shown through behaviour', voice: '60 to 110 words: sentence length, vocabulary, tics, how it changes when angry, amused or cornered, what they would never say',
+    acts: () => `a list with one {"when","does"} for each of these situations, "when" copied exactly: ${SITUATIONS.join('; ')}. "does" is 15 to 40 words of specific behaviour, not adjectives`,
+    habits: '30 to 70 words of habits and body language', thoughts: '30 to 70 words: what their inner voice is like and what they think but never say', wants: '40 to 80 words: what they want and what they fear', backstory: '80 to 150 words', abilities: '50 to 110 words', limits: '30 to 70 words of weaknesses and limits', knows: '40 to 80 words: what they know, and what they do not know yet',
+    relations: '4 to 10 of {"name","feel"}', facts: '8 to 14 of {"about","text"}', mistakes: '3 to 6 of {"text"}, things people get wrong when writing them', lines: '6 of {"text"}, brand-new lines that nail the voice in different moods',
+  },
+  world: {
+    tagline: 'one line', point: 'one sentence: where the story is', premise: '80 to 150 words', tone: '30 to 70 words', rules: '80 to 150 words: how this world works and its limits', look: '40 to 90 words: what it looks and feels like', places: '6 to 10 of {"name","text"}', groups: '3 to 6 of {"name","text"}',
+    cast: '6 to 10 of {"name","role","personality","voice","age","color"} (age is adult, minor or unclear; color #rrggbb)', history: '5 to 8 of {"text"} in order', threads: '4 to 6 of {"text"}, open storylines to play', roles: '4 of {"title","text"}, original people the reader could play', facts: '8 to 14 of {"about","text"}', mistakes: '3 to 6 of {"text"}',
+  },
+};
+// A wiki can't give these, so the AI always writes them.
+const PERFORM = { char: ['tagline', 'voice', 'acts', 'habits', 'thoughts', 'wants', 'knows', 'mistakes', 'lines'], world: ['tagline', 'tone', 'threads', 'roles', 'mistakes'] };
+const boxList = (kind, keys) => keys.map(k => { const t = BOXES[kind][k]; return `"${k}": ${typeof t === 'function' ? t() : t}`; }).join(';\n');
 
 // The reader's own idea: the AI invents the whole card.
 function buildPrompt(o, idea) {
   return `Build a ${o.kind === 'char' ? 'character card' : 'world book for a playable RPG'} for an interactive fiction app from the reader's own idea. Invent what is missing so it feels specific.
 <idea>\n${idea}\n</idea>
 ${o.point ? `Point in the story: ${o.point}.\n` : ''}${o.extra ? `Also: ${o.extra}\n` : ''}
-${FORMAT}
-
-Reply with only one JSON object with these keys:
-${o.kind === 'char' ? `"name","series","role" (under 8 words),"tagline" (one line),"age": "adult", "minor" or "unclear"; "point","looks","personality","backstory","abilities","limits": strings of 40 to 110 words; "relations": 4 to 8 of {"name","feel"}; "facts": 8 to 14 of {"about","text"}; ${VOICEKEYS}`
-    : `"name","tagline","point","premise","tone","rules","look": strings of 50 to 130 words; "places": 6 to 10 of {"name","text"}; "groups": 3 to 6 of {"name","text"}; "cast": 6 to 10 of {"name","role","personality","voice","age","color"} (age is adult, minor or unclear); "history": 5 to 8 of {"text"}; "threads": 4 to 6 of {"text"}; "roles": 4 of {"title","text"}, people the reader could play; "facts": 8 to 14 of {"about","text"};`}
-${LOOKKEYS()}`;
+Reply with only one JSON object. Fill in every key, leave nothing empty:
+"name": their name;
+${boxList(o.kind, Object.keys(BOXES[o.kind]))};
+${ART()}`;
 }
 // The lore is already sorted by code. The AI only adds what a wiki page doesn't say.
-function alivePrompt(c, kind) {
-  return `Below is lore for ${c.name}, collected from a wiki. Read it, then write only what is missing. Stay faithful to it, use your own words, and never copy dialogue from the original work.
+function alivePrompt(c, kind, keys, art) {
+  return `Below is what is known about ${c.name}. Read it, then write the parts listed at the end. Stay faithful to it and to what you know for certain from the source. Where nothing says, work out what fits everything else. Use your own words, and never copy dialogue from the original work.
 <lore>\n${cardText(c, kind)}\n</lore>
 ${c.point ? `The story is at this point: ${c.point}. Nobody knows anything later.\n` : ''}
-${FORMAT}
-
-Reply with only one JSON object with these keys:
-${kind === 'char' ? `"role" (under 8 words),"tagline" (one line that makes someone want to talk to them),"age": "adult", "minor" or "unclear", judged by canon at this point; ${VOICEKEYS}`
-    : `"tagline","tone","look": strings; "threads": 4 to 6 of {"text"}, open storylines to play; "roles": 4 of {"title","text"}, original people the reader could play; "mistakes": 3 to 6 of {"text"};`}
-${LOOKKEYS()}`;
+Reply with only one JSON object. Fill in every key, leave nothing empty:
+${boxList(kind, keys)}${art ? ';\n' + ART() : ''}`;
 }
 
 // Turn whatever the reader pasted about their own character into a tidy profile.
@@ -115,7 +124,7 @@ const tiePrompt = (c, kind, me) => `Suggest 3 different ways this reader's chara
 ${LIMITS(me)}
 Reply with only a JSON array of 3 strings, each 20 to 45 words, written as "You ...".`;
 
-function rulesPrompt(chat, chars, world, me, past) {
+function rulesPrompt(chat, chars, world, me, past, lore) {
   const o = chat.opts, rpg = !!world, names = chars.map(c => c.name).join(', '), series = chars[0]?.series || world?.name || '';
   const canon = {
     strict: 'Strict canon. Personality, history, powers, relationships and world rules match the source. If the reader claims something false about canon, react the way the character would, not by agreeing.',
@@ -130,6 +139,7 @@ function rulesPrompt(chat, chars, world, me, past) {
 ${chars.map(c => `<character>\n${cardText({ ...c, circle: o.castOn ? c.circle : [] }, 'char')}\n</character>`).join('\n')}
 ${world ? `<world>\n${cardText(world, 'world')}\n</world>` : ''}
 <reader>\n${me.desc || me.name + '. Nothing else is known about them yet.'}\n${o.me ? 'In this story: ' + o.me : ''}\n</reader>
+${lore ? `<lorebook>\nTrue facts about this world that matter right now. Use them naturally, never recite them.\n${lore}\n</lorebook>` : ''}
 ${chat.memory ? `<story_so_far>\n${chat.memory}\n</story_so_far>` : ''}
 ${past ? `<earlier_moments>\nExact moments from earlier that may matter now:\n${past}\n</earlier_moments>` : ''}
 
@@ -177,6 +187,11 @@ function parse(text) {
   });
   return out;
 }
+// Pasted prose becomes tagged lines: "quoted speech" is said aloud, the rest is narration. Text that already has tags is left alone.
+function tagPlain(name, text) {
+  if (/^\s*\[(N|S|T|X)(:[^\]]*)?\]/im.test(text)) return text.trim();
+  return text.replace(/\{\{char\}\}/gi, name).split(/\n+/).map(l => l.trim()).filter(Boolean).flatMap(l => l.split(/(["“][^"“”]*[.!?,…~—-]["”])/).map(x => x.trim()).filter(x => /[\p{L}\p{N}]/u.test(x)).map(x => /^["“].*["”]$/.test(x) ? `[S:${name}] ${x.slice(1, -1)}` : `[N] ${x.replace(/\*+/g, '')}`)).join('\n');
+}
 const noState = t => t.split('\n').filter(l => !/^\s*\[(STATE|CHOICES)\]/i.test(l)).join('\n');
 
-if (typeof module !== 'undefined') module.exports = { parse, readLink, noState };
+if (typeof module !== 'undefined') module.exports = { parse, readLink, noState, tagPlain };

@@ -26,7 +26,7 @@ const host = (() => {
   };
   const restore = async (text, ai) => {
     const j = JSON.parse(text); if (j.app !== 'fourth-wall' || !Array.isArray(j.docs) || !Array.isArray(j.pics)) throw 0;
-    const okKey = k => typeof k === 'string' && /^data\/users\/me\/lists\/(chars|worlds|mes|chats|logs|set)\/[\w-]+$/.test(k);
+    const okKey = k => typeof k === 'string' && /^data\/users\/me\/lists\/(chars|worlds|mes|books|chats|logs|set)\/[\w-]+$/.test(k);
     if (!j.docs.every(([k, v]) => okKey(k) && v && typeof v === 'object')) throw 0;
     const blobs = j.pics.map(([k, u]) => { const [h, d] = u.split(','); if (!/^p\w+$/.test(k) || !/^data:image\/(jpeg|png|webp)/.test(h)) throw 0; return [k, new Blob([Uint8Array.from(atob(d), c => c.charCodeAt(0))], { type: h.slice(5).split(';')[0] })]; });
     await run('docs', 'readwrite', s => { for (const [k, v] of j.docs) s.put(k.endsWith('/set/main') ? { ...v, ai } : v, k); });
@@ -74,7 +74,11 @@ const host = (() => {
   }
   sample.json = async (input, o = {}) => {
     const { text } = await sample(input, { ...o, max: 14000 }), a = text.search(/[{[]/), b = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'));
-    try { return JSON.parse(text.slice(a, b + 1)); } catch { throw { code: 'invalid_json' }; }
+    try { return JSON.parse(text.slice(a, b + 1)); } catch { /* maybe cut off: keep the keys that did arrive whole */ }
+    let deep = 0, str = false, end = 0;
+    for (let i = Math.max(a, 0); i < text.length; i++) { const c = text[i]; if (str) { if (c === '\\') i++; else if (c === '"') str = false; } else if (c === '"') str = true; else if (c === '{' || c === '[') deep++; else if (c === '}' || c === ']') deep--; else if (c === ',' && deep === 1) end = i; }
+    try { if (end && text[a] === '{') return JSON.parse(text.slice(a, end) + '}'); } catch { /* not readable */ }
+    throw { code: 'invalid_json' };
   };
   const models = async a => { const r = await fetch(root(a) + '/models', { headers: a.key && !router(a) ? headers(a) : {}, referrerPolicy: 'no-referrer' }); if (!r.ok) throw 0; return (await r.json()).data.map(m => ({ id: String(m.id), name: String(m.name || m.id) })).sort((x, y) => x.name.localeCompare(y.name)); };
 
