@@ -177,21 +177,49 @@ function parse(text) {
     const m = row.match(/^\[(N|S|T|X|ROLL|STATE|CHOICES)(?::\s*([^\]]+))?\]\s*(.*)$/i);
     if (!m) {
       const last = out.lines[out.lines.length - 1];
-      if (last && !out.state) last.text += '\n' + row; else if (!out.state) out.lines.push({ k: 'N', who: '', text: row });
+      if (last && !out.state) last.text += '\n' + row; else if (!out.state) out.lines.push({ k: 'N', who: '', text: row, at: i });
       return;
     }
     const k = m[1].toUpperCase();
     if (k === 'STATE') { try { out.state = JSON.parse(m[3]); } catch { /* still streaming */ } return; }
     if (k === 'CHOICES') { out.choices = m[3].split('|').map(s => s.trim()).filter(Boolean).slice(0, 4); return; }
-    out.lines.push({ k, who: (m[2] || '').trim(), text: m[3] });
+    out.lines.push({ k, who: (m[2] || '').trim(), text: m[3], at: i });
   });
   return out;
 }
+// Who is in this text besides the main character? Known people first, then capitalised words that behave like names.
+const NOTNAMES = new Set('The A An I He She It We They You His Her Its My Your Our Their This That These Those There Then When While Where What Who Why How If But And Or So As At In On Of To For From With Without Not No Yes Oh Ah Hey Well Now Just Still Even After Before Once One Two Three Every Everyone Someone Nobody Nothing Something Maybe Perhaps Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December God Mr Mrs Ms Miss Dr'.split(' '));
+function namesIn(text, known = []) {
+  const plain = text.replace(/["“][^"“”]*["”]/g, ' . '), found = new Map(), full = w => known.find(k => k === w || k.split(/\s+/).includes(w)) || w;
+  for (const k of known) for (const w of [k, ...k.split(/\s+/)]) if (w.length > 2 && !NOTNAMES.has(w) && new RegExp('(^|[^\\p{L}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}])', 'u').test(plain)) found.set(w, k);
+  const count = {}; for (const m of plain.matchAll(/(^|[.!?…*\n]\s*|[\s,;—(-])(\p{Lu}\p{Ll}{2,})(?=[\s,.;’'—)])/gu)) { const w = m[2]; if (NOTNAMES.has(w)) continue; const mid = /[\s,;—(-]$/.test(m[1]) && !/[.!?…*\n]/.test(m[1]); count[w] = (count[w] || 0) + (mid ? 2 : 1); }
+  for (const [w, n] of Object.entries(count)) if (n > 1 || new RegExp(`${w} (said|says|asked|asks|whispered|muttered|replied|slapped|looked|smiled|laughed|nodded|sighed|turned|leaned|grinned|shouted|called|was|had|is)\\b`).test(plain)) found.set(w, full(w));
+  return found;                                                             // word in the text -> full name
+}
 // Pasted prose becomes tagged lines: "quoted speech" is said aloud, the rest is narration. Text that already has tags is left alone.
-function tagPlain(name, text) {
+// With several people around, a quote only gets a name when its own paragraph says whose it is. Otherwise it stays a quote in the prose.
+function tagPlain(name, text, known = []) {
   if (/^\s*\[(N|S|T|X)(:[^\]]*)?\]/im.test(text)) return text.trim();
-  return text.replace(/\{\{char\}\}/gi, name).split(/\n+/).map(l => l.trim()).filter(Boolean).flatMap(l => l.split(/(["“][^"“”]*[.!?,…~—-]["”])/).map(x => x.trim()).filter(x => /[\p{L}\p{N}]/u.test(x)).map(x => /^["“].*["”]$/.test(x) ? `[S:${name}] ${x.slice(1, -1)}` : `[N] ${x.replace(/\*+/g, '')}`)).join('\n');
+  text = text.replace(/\{\{char\}\}/gi, name);
+  const names = namesIn(text, [name, ...known]), others = new Set([...names.values()].filter(n => n !== name));
+  return text.split(/\n+/).map(l => l.trim()).filter(Boolean).flatMap(l => {
+    const bits = l.split(/(["“][^"“”]*[.!?,…~—-]["”])/).map(x => x.trim()).filter(x => /[\p{L}\p{N}]/u.test(x)), quote = x => /^["“].*["”]$/.test(x);
+    const here = new Set([...names].filter(([w]) => bits.some(x => !quote(x) && new RegExp('(^|[^\\p{L}])' + w + '($|[^\\p{L}])', 'u').test(x))).map(([, n]) => n)), who = !others.size ? name : here.size === 1 ? [...here][0] : '';
+    return bits.map(x => !quote(x) ? `[N] ${x.replace(/\*+/g, '')}` : who ? `[S:${who}] ${x.slice(1, -1)}` : `[N] ${x}`);
+  }).join('\n');
+}
+// Ask the AI only for names, by number. The app puts them in, so the words can't change.
+const SPOKEN = /^\s*(?:\[(S|T|X)(?::[^\]]*)?\]\s*(.*)|\[N\]\s*["“](.*)["”])\s*$/i;
+function namesPrompt(text, people) {
+  let n = 0; const scene = noState(text).split('\n').map(l => { const m = l.match(SPOKEN); return m ? `#${++n} “${m[2] ?? m[3]}”` : l.replace(/^\s*\[N\]\s*/i, ''); }).join('\n');
+  return { n, prompt: `Work out who says or thinks each numbered line in this scene. Use the narration around it, who is being answered, and how each person talks. Several different people may be talking.
+${people.length ? `People who may be here: ${people.join(', ')}. Others may be named in the scene.\n` : ''}<scene>\n${scene}\n</scene>
+Reply with only one JSON object that maps every number from 1 to ${n} to a name, like {"1":"Name","2":"Name"}. Write each person's name the same way every time. Use "?" only when the scene truly doesn't tell.` };
+}
+function putNames(text, map, people) {
+  let n = 0; const full = w => people.find(k => k.toLowerCase() === w.toLowerCase()) || people.find(k => k.toLowerCase().split(/\s+/).includes(w.toLowerCase())) || w;
+  return text.split('\n').map(l => { const m = l.match(SPOKEN); if (!m) return l; const v = String(map[++n] ?? '').replace(/[\[\]:\n]/g, '').trim().slice(0, 60), k = (m[1] || 'S').toUpperCase(), t = m[2] ?? m[3]; if (!(n in map)) return l; return !v || /^(\?|unknown|narrator|narration|nobody)$/i.test(v) ? `[N] “${t}”` : `[${k}:${full(v)}] ${t}`; }).join('\n');
 }
 const noState = t => t.split('\n').filter(l => !/^\s*\[(STATE|CHOICES)\]/i.test(l)).join('\n');
 
-if (typeof module !== 'undefined') module.exports = { parse, readLink, noState, tagPlain };
+if (typeof module !== 'undefined') module.exports = { parse, readLink, noState, tagPlain, namesIn, namesPrompt, putNames };
