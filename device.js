@@ -26,7 +26,7 @@ const host = (() => {
   };
   const restore = async (text, ai) => {
     const j = JSON.parse(text); if (j.app !== 'fourth-wall' || !Array.isArray(j.docs) || !Array.isArray(j.pics)) throw 0;
-    const okKey = k => typeof k === 'string' && /^data\/users\/me\/lists\/(chars|worlds|chats|logs|set)\/[\w-]+$/.test(k);
+    const okKey = k => typeof k === 'string' && /^data\/users\/me\/lists\/(chars|worlds|mes|chats|logs|set)\/[\w-]+$/.test(k);
     if (!j.docs.every(([k, v]) => okKey(k) && v && typeof v === 'object')) throw 0;
     const blobs = j.pics.map(([k, u]) => { const [h, d] = u.split(','); if (!/^p\w+$/.test(k) || !/^data:image\/(jpeg|png|webp)/.test(h)) throw 0; return [k, new Blob([Uint8Array.from(atob(d), c => c.charCodeAt(0))], { type: h.slice(5).split(';')[0] })]; });
     await run('docs', 'readwrite', s => { for (const [k, v] of j.docs) s.put(k.endsWith('/set/main') ? { ...v, ai } : v, k); });

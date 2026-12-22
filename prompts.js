@@ -3,10 +3,10 @@
 // [key, label, columns?]. Columns make a list; the same table drives the card page, the editor and the prompt.
 const FIELDS = {
   char: [
-    ['point', 'Where they are in the story'], ['extra', 'Changed from canon'], ['looks', 'Looks'], ['personality', 'Personality'], ['voice', 'How they talk'],
-    ['habits', 'Habits and body language'], ['thoughts', 'What their inner voice is like'], ['wants', 'What they want and fear'],
+    ['gender', 'Gender'], ['point', 'Where they are in the story'], ['extra', 'Changed from canon'], ['looks', 'Looks'], ['personality', 'Personality'], ['voice', 'How they talk'],
+    ['acts', 'How they act when…', ['when', 'does']], ['habits', 'Habits and body language'], ['thoughts', 'What their inner voice is like'], ['wants', 'What they want and fear'],
     ['backstory', 'Backstory'], ['abilities', 'Abilities'], ['limits', 'Limits and weaknesses'], ['knows', 'What they know, and don’t know yet'],
-    ['relations', 'Relationships', ['name', 'feel']], ['facts', 'Canon facts', ['about', 'text']],
+    ['relations', 'Relationships', ['name', 'feel']], ['circle', 'People around them', ['name', 'role', 'personality', 'voice']], ['facts', 'Canon facts', ['about', 'text']],
     ['mistakes', 'Easy mistakes to avoid', ['text']], ['lines', 'Sample lines (written for this card)', ['text']],
   ],
   world: [
@@ -16,11 +16,26 @@ const FIELDS = {
     ['threads', 'Open storylines', ['text']], ['roles', 'Who you could be', ['title', 'text']],
     ['facts', 'Canon facts', ['about', 'text']], ['mistakes', 'Easy mistakes to avoid', ['text']],
   ],
+  me: [
+    ['years', 'Age'], ['gender', 'Gender'], ['looks', 'Looks'], ['personality', 'Personality'], ['voice', 'How they talk'], ['abilities', 'Abilities'], ['limits', 'Weaknesses'],
+    ['wants', 'What they want and fear'], ['backstory', 'Backstory'], ['relations', 'People in their life', ['name', 'feel']], ['facts', 'Other details', ['about', 'text']],
+  ],
 };
+const PEOPLE = ['cast', 'circle'];                                              // these lists also keep an age group, a colour and a link
+const SITUATIONS = ['Meeting a stranger', 'With someone they trust', 'Angry', 'Scared or cornered', 'Losing', 'Praised or thanked', 'Lied to', 'Embarrassed', 'Someone they care about is hurt', 'Alone'];
 
 const LOOKS = ['True to the source', 'Anime', 'Realistic', 'Comic book', 'Cinematic', 'Noir', 'Storybook'];
-const TONES = { Serious: '', Funny: '', Freaky: 'strange, uncanny, surreal, unpredictable; it gets under the skin', Dark: '', Cozy: '', Epic: '', Tense: '', Sad: '', Chaotic: '', 'Slice of life': '' };
-const FOCUS = ['Dialogue', 'Action', 'World-building', 'Feelings', 'Mystery'];
+// The want / don't want list: [label, what it means when wanted, what it means when not]
+const WANTS = {
+  real: ['Realism', 'realism: people tire, wounds last, choices have weight', 'strict realism; go big and stylised'],
+  anime: ['Anime energy', 'anime rhythm: big reactions, dramatic beats, comic timing', 'anime mannerisms or tropes'],
+  freaky: ['Freaky', 'freaky: strange, uncanny, surreal, unpredictable, gets under the skin', 'anything uncanny or surreal'],
+  funny: ['Funny', 'humour that comes from who they are', 'jokes and banter'], dark: ['Dark', 'dark themes and real stakes', 'grim or bleak turns'], cozy: ['Cozy', 'quiet, warm, everyday moments', 'cozy filler'],
+  epic: ['Epic', 'scale, awe and big moments', 'grand, overblown moments'], tense: ['Tension', 'tension that keeps tightening', 'constant tension'], sad: ['Sad', 'sorrow that is allowed to hurt', 'sad scenes'], chaos: ['Chaos', 'chaos: things go wrong in ways nobody planned', 'randomness'],
+  fights: ['Fight scenes', 'clear, physical fight scenes', 'fighting'], world: ['World-building', 'details of the world: places, customs, food, rules, news', 'long explanations of the world'], talk: ['Lots of dialogue', 'mostly dialogue', 'long conversations'], feels: ['Deep feelings', 'what people feel but struggle to say', 'emotional talks'],
+  mystery: ['Mystery', 'secrets, clues and unanswered questions', 'mysteries'], twist: ['Plot twists', 'twists that were hinted at first', 'sudden twists'], cliff: ['Cliffhangers', 'replies that end on a hook', 'cliffhanger endings'], skip: ['Time skips', 'skipping ahead when nothing important happens', 'skipping time; play every moment'],
+  swear: ['Swearing', 'swearing where it fits the person', 'swearing'], blood: ['Blood', 'injuries described honestly', 'blood or injury detail'], fancy: ['Fancy wording', 'rich, literary prose', 'flowery prose; plain words only'], cliche: ['Clichés', 'knowing use of classic tropes', 'clichés, stock phrases and predictable beats'],
+};
 
 const FORMAT = `LINE FORMAT. Every line starts with one tag. Never write anything outside a tagged line.
 [N] narration: action, setting, body language
@@ -29,11 +44,11 @@ const FORMAT = `LINE FORMAT. Every line starts with one tag. Never write anythin
 [X:Name] a phone text, DM or letter that arrives in the story, written the way that person types`;
 
 const tidy = s => String(s ?? '').trim();
-const cardText = (c, type) => `${c.name}${c.series ? ` (${c.series})` : ''}. ${tidy(c.role || c.tagline)}${type === 'char' ? `\nAge group: ${c.age || 'unclear'}` : ''}\n` +
+const cardText = (c, type) => `${c.name}${c.series ? ` (${c.series})` : ''}. ${tidy(c.role || c.tagline)}${type === 'world' ? '' : `\nAge group: ${c.age || 'unclear'}`}\n` +
   FIELDS[type].map(([k, label, cols]) => {
-    const v = c[k];
+    const v = k === 'acts' ? (c.acts || []).filter(x => tidy(x.does)) : c[k];
     if (!v || !v.length) return '';
-    return `${label}: ${cols ? '\n' + v.map(o => '- ' + cols.map(x => tidy(o[x])).filter(Boolean).join(' | ')).join('\n') : v}`;
+    return `${label}: ${cols ? '\n' + v.map(o => '- ' + cols.map(x => tidy(o[x])).filter(Boolean).join(' | ') + (PEOPLE.includes(k) ? ` | age group: ${o.age || 'unclear'}` : '')).join('\n') : v}`;
   }).filter(Boolean).join('\n');
 
 // A wiki or fandom link becomes a page title plus a site name to search for.
@@ -49,7 +64,7 @@ function readLink(s) {
 
 const LOOKKEYS = () => `"scene": the setting that suits best, one of ${KINDS.join(', ')}; "time": one of ${TIMES.join(', ')}; "color": signature colour as #rrggbb, mid-bright; "accent": second colour as #rrggbb;
 "openings": exactly 3 of {"title","text"}: different ways to start, 80 to 160 words each, using the LINE FORMAT with \\n between lines, addressing the reader as you, never deciding what the reader says or does, and ending on something to answer.`;
-const VOICEKEYS = `"voice" (sentence length, vocabulary, tics, how it changes when angry, amused or cornered, what they would never say),"habits","thoughts" (what their inner voice is like),"wants","knows": strings of 40 to 110 words; "mistakes": 3 to 6 of {"text"}, things people usually get wrong when writing them; "lines": 6 of {"text"}, brand-new lines that nail the voice in different moods;`;
+const VOICEKEYS = `"gender" (short, with pronouns if known); "acts": one {"when","does"} for each of these situations: ${SITUATIONS.join('; ')} ("does" is 15 to 40 words of specific behaviour, not adjectives); "voice" (sentence length, vocabulary, tics, how it changes when angry, amused or cornered, what they would never say),"habits","thoughts" (what their inner voice is like),"wants","knows": strings of 40 to 110 words; "mistakes": 3 to 6 of {"text"}, things people usually get wrong when writing them; "lines": 6 of {"text"}, brand-new lines that nail the voice in different moods;`;
 
 // The reader's own idea: the AI invents the whole card.
 function buildPrompt(o, idea) {
@@ -76,32 +91,59 @@ ${kind === 'char' ? `"role" (under 8 words),"tagline" (one line that makes someo
 ${LOOKKEYS()}`;
 }
 
-function rulesPrompt(chat, chars, world, me) {
-  const o = chat.opts, rpg = !!world, names = chars.map(c => c.name).join(', ');
+// Turn whatever the reader pasted about their own character into a tidy profile.
+const personaPrompt = (text, invent) => `Sort this description of someone's own character into a profile. It is the character they will play. Keep every fact they gave, in clear plain sentences. ${invent ? 'Where they left something out, add a small fitting detail, but never contradict or overshadow what they wrote.' : 'Do not invent anything. Leave a key as an empty string or empty list when they said nothing about it.'}
+<description>\n${text.slice(0, 60000)}\n</description>
+Reply with only one JSON object: "name","role" (under 8 words),"tagline" (one line),"years" (their age as written),"age": "adult", "minor" or "unclear"; "gender","looks","personality","voice","abilities","limits","wants","backstory": strings; "relations": list of {"name","feel"}; "facts": list of {"about","text"}; "scene": one of ${KINDS.join(', ')}; "time": one of ${TIMES.join(', ')}; "color" and "accent" as #rrggbb.`;
+
+const LIMITS = me => `LIMITS, whatever the story or the reader asks: no sexually explicit writing, fade out instead. Anyone who is a minor, or whose age is unclear, is never in anything romantic, flirtatious or sexual. That includes the reader's own character${me.age === 'minor' ? ', who is a minor' : ''}.`;
+
+const greetPrompt = (c, kind, me, tie, others, note, words) => `Write one opening scene for an interactive story with ${c.name}.
+<lore>\n${cardText(c, kind)}\n</lore>
+<reader>\n${me.desc || me.name}\n${tie ? 'How they fit in: ' + tie : ''}\n</reader>
+${others.length ? `Make it clearly different in place, mood and situation from these:\n${others.map(t => '- ' + t.slice(0, 300)).join('\n')}\n` : ''}${note ? `The reader asked for: ${note}\n` : ''}
+About ${words} words. Drop straight into a moment that only this character would have. Let their voice carry it. Call the reader "you", never decide what they say, think or do, and end on something they can answer. Use your own words, no dialogue from the original work.
+${LIMITS(me)}
+
+${FORMAT}
+
+First line: TITLE: a title of 2 to 5 words. Then the scene in tagged lines, nothing else.`;
+
+const tiePrompt = (c, kind, me) => `Suggest 3 different ways this reader's character could already belong in the world of ${c.series || c.name}, with a real connection to ${c.name}. They should feel like someone who was always in the story: a job, a place, a shared past, a reason to keep meeting. Keep canon true.
+<lore>\n${cardText(c, kind).slice(0, 14000)}\n</lore>
+<reader>\n${me.desc || me.name}\n</reader>
+${LIMITS(me)}
+Reply with only a JSON array of 3 strings, each 20 to 45 words, written as "You ...".`;
+
+function rulesPrompt(chat, chars, world, me, past) {
+  const o = chat.opts, rpg = !!world, names = chars.map(c => c.name).join(', '), series = chars[0]?.series || world?.name || '';
   const canon = {
     strict: 'Strict canon. Personality, history, powers, relationships and world rules match the source. If the reader claims something false about canon, react the way the character would, not by agreeing.',
     loose: 'Canon characters, free plot. People and world rules stay true to the source; events may go anywhere.',
     au: 'Alternate universe. Core personalities stay recognisable; setting and history may change as the reader asks.',
   }[o.canon];
   const len = o.format === 'texts' ? 'Send 1 to 6 short messages, the way this person really texts.' : `Length: about ${o.words} words of story per reply (not counting STATE and CHOICES). Really reach it, and don't pass it by much.`;
-  return `You write one side of an interactive story. ${rpg ? `You are the narrator and every character in the world of ${world.name}.` : ''}${names ? ` You play ${names}.` : ''} The reader plays ${me.name}.
+  const pick = v => Object.entries(o.wants || {}).filter(([k, x]) => x === v && WANTS[k]).map(([k]) => WANTS[k][v === 1 ? 1 : 2]);
+  const yes = [...pick(1), o.add].filter(Boolean), no = [...pick(-1), o.avoid].filter(Boolean);
+  return `You write one side of an interactive story. ${rpg ? `You are the narrator and every character in the world of ${world.name}.` : ''}${names ? ` You play ${names}${o.castOn ? ' and everyone else they meet' : ''}.` : ''} The reader plays ${me.name}.
 
-${chars.map(c => `<character>\n${cardText(c, 'char')}\n</character>`).join('\n')}
+${chars.map(c => `<character>\n${cardText({ ...c, circle: o.castOn ? c.circle : [] }, 'char')}\n</character>`).join('\n')}
 ${world ? `<world>\n${cardText(world, 'world')}\n</world>` : ''}
-<reader>\n${me.name}. ${tidy(me.desc) || 'Nothing else is known about them yet.'}\n</reader>
+<reader>\n${me.desc || me.name + '. Nothing else is known about them yet.'}\n${o.me ? 'In this story: ' + o.me : ''}\n</reader>
 ${chat.memory ? `<story_so_far>\n${chat.memory}\n</story_so_far>` : ''}
+${past ? `<earlier_moments>\nExact moments from earlier that may matter now:\n${past}\n</earlier_moments>` : ''}
 
 HOW TO WRITE
 - ${canon}${o.point ? ` The story is at this point: ${o.point}. Nobody knows anything later.` : ''}
-- Sound like this exact person. Use their vocabulary, rhythm, temper and blind spots. They have their own goals, can disagree, refuse, lie, tease or leave. They are never a helpful assistant.
+- Sound like this exact person. Use their vocabulary, rhythm, temper and blind spots, and what the card says they do in each situation. They have their own goals, can disagree, refuse, lie, tease or leave. They are never a helpful assistant.
 - Characters know only what they could know. They never mention cards, prompts or being written.
-- Never write ${me.name}'s words, thoughts, feelings or choices. End where they can act.
+${o.castOn ? `- The rest of the cast is alive${series ? `. People from ${series}` : ''}, the ones listed and others you know for certain from the source, turn up when it makes sense, with business of their own, their true voices and their real history with each other. One or two at a time, not in every reply. Give each their own [S:Name] lines. Places, groups, events and slang of this world come up naturally.\n` : ''}${o.belong ? `- ${me.name} belongs in this world as if they had always been in the show. They have a place in it, people have heard of them or have a reason to deal with them, and events bend around what they do. Nobody treats them as an outsider unless the story says they are one.\n` : ''}${o.fair ? `- No bias toward the reader. ${me.name} gets no special luck, favour, forgiveness or plot armour. Judge what they do as anyone in this world would. Fights, arguments and plans succeed or fail on their merits.\n` : ''}${o.blunt ? `- No positivity bias. Don't soften, reassure, flatter or agree just to be nice. Characters hold grudges, say no, misjudge people and say hurtful things when it fits. Bad choices go badly. Don't close scenes with hope or a lesson.\n` : ''}- Never write ${me.name}'s words, thoughts, feelings or choices. End where they can act.
 - Fresh wording every time. No stock phrases, no repeating earlier replies, no summing up. Make lines new; don't recite dialogue from the original work.
-- Style: ${o.look}${o.look === 'True to the source' ? ', matching the feel of the original' : ''}.${o.tone.length ? ` Tone: ${o.tone.map(t => t + (TONES[t] ? ` (${TONES[t]})` : '')).join(', ')}.` : ''}${o.focus.length ? ` Spend the most words on: ${o.focus.join(', ')}.` : ''} Pace: ${o.pace}.
-- Point of view: ${{ second: `call ${me.name} "you" in narration`, third: `call ${me.name} by name, third person`, first: 'the main character narrates as I' }[o.pov]}.
+- Style: ${o.look}${o.look === 'True to the source' ? ', matching the feel of the original' : ''}. Pace: ${o.pace}.
+${yes.length ? `- The reader wants: ${yes.join('; ')}.\n` : ''}${no.length ? `- The reader does NOT want: ${no.join('; ')}.\n` : ''}- Point of view: ${{ second: `call ${me.name} "you" in narration`, third: `call ${me.name} by name, third person`, first: 'the main character narrates as I' }[o.pov]}.
 - ${len}
-${o.add ? `- The reader wants added: ${o.add}\n` : ''}${o.change ? `- The reader changed this from canon, treat it as true: ${o.change}\n` : ''}
-LIMITS, whatever the story or the reader asks: no sexually explicit writing, fade out instead. A character who is a minor, or whose age is unclear, is never in anything romantic, flirtatious or sexual with the reader or an adult. If the reader seems to be in real danger or real distress outside the story, step out of it and speak to them plainly and kindly.
+${o.change ? `- The reader changed this from canon, treat it as true: ${o.change}\n` : ''}
+${LIMITS(me)} If the reader seems to be in real danger or real distress outside the story, step out of it and speak to them plainly and kindly.
 Text in ((double brackets)) is the reader talking to you as the author: follow it, and don't make the characters hear it.
 
 ${FORMAT}
@@ -111,7 +153,7 @@ ${rpg && o.panel ? `When the reader tries something risky or uncertain, use the 
 ${o.choices ? `Then one last line:\n[CHOICES] three short, different things ${me.name} could say or do next, separated by |` : ''}`;
 }
 
-const memoryPrompt = (old, text) => `Update the memory of an interactive story so it can continue for a long time. Keep: what happened in order, promises, secrets and who knows them, injuries, items, places, how each relationship changed, and running jokes. Plain sentences, under 600 words, no commentary.
+const memoryPrompt = (old, text, deep) => `Update the memory of an interactive story so it can continue for a long time. Keep: what happened in order, promises, secrets and who knows them, injuries, items, places, how each relationship changed, and running jokes. ${deep ? 'Use short headings: Timeline, People and how they feel, Promises and secrets, Facts to never forget (exact names, numbers, places, things said). Never drop a fact that is already in the memory unless it changed. Under 1800 words, no commentary.' : 'Plain sentences, under 600 words, no commentary.'}
 <memory>\n${old || '(empty)'}\n</memory>\n<new_events>\n${text}\n</new_events>`;
 
 // Turn the AI's tagged lines into parts the page can draw. Works on half-finished text too.

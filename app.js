@@ -28,8 +28,8 @@ function paintTheme(name) {
 }
 
 /* ---------- saved things ---------- */
-const OPTS = { format: 'story', look: LOOKS[0], tone: [], focus: [], words: 200, pov: 'second', pace: 'steady', thoughts: 'show', choices: false, texts: true, panel: true, canon: 'strict', point: '', add: '', change: '', bg: 'auto', dim: 78, theme: '', me: '' };
-const S = { chars: {}, worlds: {}, chats: {}, set: { theme: 'Curtain', me: { name: 'You', desc: '' }, ai: { url: 'https://openrouter.ai/api/v1', key: '', model: '', zdr: true }, opts: {} } };
+const OPTS = { format: 'story', look: LOOKS[0], wants: {}, words: 200, pov: 'second', pace: 'steady', thoughts: 'show', choices: false, texts: true, panel: true, canon: 'strict', point: '', add: '', avoid: '', change: '', castOn: true, belong: true, fair: false, blunt: false, deepMem: true, who: '', bg: 'auto', dim: 78, theme: '', me: '' };
+const S = { chars: {}, worlds: {}, mes: {}, chats: {}, set: { theme: 'Curtain', me: { name: 'You', desc: '' }, ai: { url: 'https://openrouter.ai/api/v1', key: '', model: '', zdr: true }, opts: {} } };
 let db = null, base = '', cap = {}, ready = false;
 
 const waiting = {}, writing = {};
@@ -88,18 +88,18 @@ async function getLog(id) {
 /* ---------- small pieces ---------- */
 const I = {
   back: 'M15 5l-7 7 7 7', more: 'M5 12h.01M12 12h.01M19 12h.01', send: 'M12 19V5M6 11l6-6 6 6', stop: 'M7 7h10v10H7z', chat: 'M4 5h16v11H9l-5 4z', people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.300.8 3.5 2.700 3.5 5.5',
-  world: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9S9 6 12 3z', set: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5', next: 'M5 12h13M13 6l6 6-6 6',
+  world: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9S9 6 12 3z', you: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7', set: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5', next: 'M5 12h13M13 6l6 6-6 6',
 };
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}"/></svg>`;
 const initials = n => String(n || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 const pic = c => c.img && host.img(c.img) && /^[\w-]+$/.test(c.img) ? `background-image:url(${host.img(c.img)})` : '';
 const avatar = (c, s = '') => { const a = hex(c.color); return `<span class="av ${s}" style="--c1:${a};--c2:${mix(hex(c.accent, mix(a, '#000000', .5)), '#000000', .25)};${pic(c)}">${pic(c) ? '' : esc(initials(c.name))}</span>`; };
-const poster = (c, a, id) => `<button class="poster" data-a="${a}" data-v="${id}" style="${pic(c)}">${pic(c) ? '' : scene(c.scene, c.time, c.color, c.name)}<span><b>${esc(c.name)}</b>${esc(c.series || c.role || '')}</span></button>`;
+const poster = (c, a, id, sub) => `<button class="poster" data-a="${a}" data-v="${id}" style="${pic(c)}">${pic(c) ? '' : scene(c.scene, c.time, c.color, c.name)}<span><b>${esc(c.name)}</b>${esc(sub || c.series || c.role || '')}</span></button>`;
 const chip = (a, v, on, label = v) => `<button class="chip" data-a="${a}" data-v="${esc(v)}" aria-pressed="${!!on}">${esc(label)}</button>`;
 const ago = t => { const d = (Date.now() - t) / 6e4; return d < 1 ? 'now' : d < 60 ? Math.floor(d) + 'm' : d < 1440 ? Math.floor(d / 60) + 'h' : Math.floor(d / 1440) + 'd'; };
 let toastT;
 function toast(s) { $('#toast')?.remove(); const d = document.createElement('div'); d.id = 'toast'; d.setAttribute('role', 'status'); d.textContent = s; ($('dialog[open]') || $('#app')).append(d); clearTimeout(toastT); toastT = setTimeout(() => d.remove(), 3800); }
-function sheet(title, html) { $('#sheetT').textContent = title; $('#sheetB').innerHTML = html; if (!$('#sheet').open) $('#sheet').showModal(); $('#sheetB').scrollTop = 0; }
+function sheet(title, html, side) { $('#sheet').classList.toggle('side', !!side); $('#sheetT').textContent = title; $('#sheetB').innerHTML = html; if (!$('#sheet').open) $('#sheet').showModal(); $('#sheetB').scrollTop = 0; }
 const closeSheet = () => $('#sheet').close();
 function confirmIt(title, text, yes, fn) { $('#askT').textContent = title; $('#askP').textContent = text; $('#askY').textContent = yes; $('#askY').onclick = () => { $('#ask').close(); fn(); }; $('#ask').showModal(); }
 const problem = e => ({
@@ -111,14 +111,21 @@ const fill = (t, me) => String(t || '').replace(/\{\{user\}\}/gi, me).replace(/\
 
 /* ---------- where we are ---------- */
 let view = { tab: 'chats' }, cur = null, drafts = {};
-function go(v) { view = v; cur = null; render(); $('#view') && ($('#view').scrollTop = 0); }
+const TABS = ['chats', 'chars', 'worlds', 'you', 'set'], depth = v => v.chat || v.card ? 1 + (v.step ?? -1) / 10 : 0;
+function go(v) {
+  const was = view, root = document.documentElement; view = v; cur = null;
+  root.dataset.nav = depth(v) > depth(was) ? 'in' : depth(v) < depth(was) ? 'out' : TABS.indexOf(v.tab) < TABS.indexOf(was.tab) ? 'left' : 'right';
+  const draw = () => { render(); if ($('#view')) $('#view').scrollTop = 0; if (was.card && !v.card) { const p = $(`.poster[data-v="${was.card}:${was.id}"]`); if (p) p.style.viewTransitionName = 'hero'; } };
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion:reduce)').matches) { draw(); $('#app').classList.remove('enter'); void $('#app').offsetWidth; $('#app').classList.add('enter'); return; }
+  const t = document.startViewTransition(draw); t.ready.catch(() => {}); t.finished.catch(() => {});
+}
 const sorted = o => Object.values(o).sort((a, b) => (b.t || 0) - (a.t || 0));
 
 function render() {
   if (view.chat) return renderChat();
   paintTheme(S.set.theme);
-  const tabs = [['chats', 'chat', 'Chats'], ['chars', 'people', 'Characters'], ['worlds', 'world', 'Worlds'], ['set', 'set', 'Settings']];
-  const body = !ready ? `<p class="pad mu">Opening the curtain…</p>` : view.card ? cardPage() : { chats: chatsPage, chars: () => shelf('char'), worlds: () => shelf('world'), set: setPage }[view.tab]();
+  const tabs = [['chats', 'chat', 'Chats'], ['chars', 'people', 'Characters'], ['worlds', 'world', 'Worlds'], ['you', 'you', 'You'], ['set', 'set', 'Settings']];
+  const body = !ready ? `<p class="pad mu">Opening the curtain…</p>` : view.card ? (view.step >= 0 ? setupPage() : cardPage()) : { chats: chatsPage, chars: () => shelf('char'), worlds: () => shelf('world'), you: () => shelf('me'), set: setPage }[view.tab]();
   $('#app').innerHTML = `<div id="view">${body}</div><nav class="tabs" aria-label="Main">${tabs.map(([v, i, l]) => `<button data-a="tab" data-v="${v}" ${view.tab === v ? 'aria-current="page"' : ''}>${icon(i)}${l}</button>`).join('')}</nav>`;
 }
 
@@ -132,10 +139,15 @@ function chatsPage() {
 <div class="pad">${jobCard()}${host.ready() ? '' : '<section class="job row"><span class="grow">Connect an AI so your characters can answer.</span><button class="btn" data-a="set">Set up</button></section>'}${askBar('char')}${list.length ? '' : startChips('char') + `<p class="mu sm" style="margin-top:18px">Want the whole world instead of one person? <button class="btn q" data-a="tab" data-v="worlds" style="margin-top:8px">Build a world to play in</button></p>`}
 ${list.map(c => { const who = c.world ? S.worlds[c.world] : S.chars[c.chars[0]]; return `<button class="chat" data-a="open" data-v="${c.id}">${avatar(who || { name: c.title })}<span class="grow"><b>${esc(c.title)}</b><span class="mu sm">${esc(c.last || 'New chat')}</span></span><span class="mu sm">${ago(c.t)}</span></button>`; }).join('')}</div>`;
 }
+const SHELF = {
+  char: ['Characters', 'Nobody here yet. Type a name, paste a wiki link, or tap one:'],
+  world: ['Worlds', 'A world gives you the places, factions, cast and open storylines of a series, and lets you walk around in it. Try:'],
+  me: ['You', 'This is who you are in the stories. Paste your character in any form, notes, a bio, a whole sheet, and it becomes a profile every character can react to.'],
+};
 function shelf(kind) {
-  const list = sorted(kind === 'char' ? S.chars : S.worlds);
-  return `<div class="pad"><div class="hd"><h2>${kind === 'char' ? 'Characters' : 'Worlds'}</h2><button class="btn q" data-a="maker" data-v="${kind}">More options</button></div>${jobCard()}${askBar(kind)}
-${list.length ? `<div class="grid">${list.map(c => poster(c, 'card', kind + ':' + c.id)).join('')}</div>` : `<p class="mu" style="margin:6px 0 12px">${kind === 'char' ? 'Nobody here yet. Type a name, paste a wiki link, or tap one:' : 'A world gives you the places, factions, cast and open storylines of a series, and lets you walk around in it. Try:'}</p>${startChips(kind)}`}</div>`;
+  const list = sorted(shelfOf(kind)[1]), [title, empty] = SHELF[kind], me = kind === 'me';
+  return `<div class="pad"><div class="hd"><h2>${title}</h2><button class="btn ${me ? '' : 'q'}" data-a="maker" data-v="${kind}">${me ? 'New profile' : 'More options'}</button></div>${jobCard()}${me ? '' : askBar(kind)}
+${list.length ? `<div class="grid">${list.map(c => poster(c, 'card', kind + ':' + c.id, me && S.set.who === c.id ? 'Playing as this one' : '')).join('')}</div>` : `<p class="mu" style="margin:6px 0 12px">${empty}</p>${me ? '' : startChips(kind)}`}</div>`;
 }
 
 /* ---------- making a card ---------- */
@@ -143,55 +155,74 @@ let job = null;
 const jobCard = () => !job ? '' : `<section class="job" aria-live="polite"><div class="row"><b class="grow">${job.err ? 'Couldn’t finish ' + esc(job.name) : esc(job.stage)}</b><button class="btn q" data-a="${job.err ? 'jobClear' : 'jobStop'}">${job.err ? 'Dismiss' : 'Stop'}</button></div>${job.err ? `<p class="mu sm" style="margin:6px 0 10px">${esc(job.err)}</p><button class="btn" data-a="jobRetry">Try again</button>` : `<div class="bar"><i style="width:${job.pct}%"></i></div><pre id="jobText">${esc(job.text)}</pre>`}</section>`;
 function paintJob() { if (view.chat || view.card || view.tab === 'set') return; const old = $('.job[aria-live]'); if (!old) return render(); if (job && !job.err && $('#jobText') && old.dataset.s === job.stage) { const p = $('#jobText'); p.textContent = job.text; p.scrollTop = 1e6; return; } const d = document.createElement('div'); d.innerHTML = jobCard(); if (d.firstChild) { d.firstChild.dataset.s = job.stage; old.replaceWith(d.firstChild); } else old.remove(); }
 
-const shelfOf = k => k === 'char' ? ['chars', S.chars] : ['worlds', S.worlds];
+const shelfOf = k => ({ char: ['chars', S.chars, 'chars'], world: ['worlds', S.worlds, 'worlds'], me: ['mes', S.mes, 'you'] })[k];
 async function work(name, o, fn) {
   if (job && !job.err) return toast('One at a time. This one is still being built.');
   const me = job = { o, name, stage: '', text: '', pct: 4, err: '', ctl: new AbortController() };
   const step = (stage, pct) => { if (me.ctl.signal.aborted) throw { code: 'cancelled' }; me.stage = stage; me.pct = pct; me.text = ''; if (job === me) paintJob(); };
-  const [tab] = shelfOf(o.kind); if (view.card || view.chat) go({ tab });
+  const tab = shelfOf(o.kind)[2]; if (view.card || view.chat || view.tab !== tab && view.tab !== 'chats') go({ tab });
   try {
     const c = await fn(step, { signal: me.ctl.signal, onText: ({ text }) => { me.text = text; if (job === me) paintJob(); } });
     if (job !== me) return;
     const [coll, map] = shelfOf(o.kind); c.id ||= uid(); c.t = Date.now(); map[c.id] = c; put(coll, c.id, c); job = null;
-    if (view.chat || $('dialog[open]')) { toast(`${c.name} is ready.`); if (!view.chat) paintJob(); } else go({ tab, card: o.kind, id: c.id });
+    if (view.chat || $('dialog[open]')) { toast(`${c.name} is ready.`); if (!view.chat) paintJob(); } else go({ tab, card: o.kind, id: c.id, ...(o.kind === 'char' && !o.redo ? { step: 0 } : {}) });
   } catch (e) { if (job !== me) return; if (e?.code === 'cancelled') job = null; else { console.error(e); me.err = e?.msg || problem(e); } paintJob(); }
 }
-// The wiki reader builds the card without any AI. Only "my own idea" needs one, because there is no page to read.
+// The wiki reader gathers the lore without any AI. Then the connected AI, if there is one, adds what a wiki can't say.
 const make = o => work(readLink(o.q)?.title || o.q.slice(0, 60) || 'your character', o, async (step, opt) => {
+  if (o.kind === 'me') return persona(o, step, opt);
   let d;
   if (o.own) { step('Inventing them…', 40); d = await cap.sample.json(buildPrompt(o, o.q), opt); if (!d?.name) throw { code: 'invalid_json' }; }
   else d = await WIKI.card(o, step, opt.signal);
-  return { ...clean({ ...d, point: o.point || d.point, extra: o.extra }, o.kind), sources: arr(d.sources) };
+  const c = { ...clean({ ...d, point: o.point || d.point, extra: o.extra }, o.kind), sources: arr(d.sources) };
+  if (o.own || !host.ready()) return c;
+  try { return await voice(c, o.kind, step, opt); } catch (e) { if (e?.code === 'cancelled') throw e; toast('The lore is in, but the AI part didn’t finish. ' + problem(e)); return c; }
 });
-// Optional: the connected AI reads the finished lore and adds what a wiki can't say.
-const alive = (c, kind) => { if (!host.ready()) return needAI(); work(c.name, { kind, redo: c.id }, async (step, opt) => { step('Finding their voice…', 45); const d = await cap.sample.json(alivePrompt(c, kind), opt); return { ...clean({ ...c, ...d, name: c.name, age: c.age !== 'unclear' ? c.age : d.age, cast: c.cast, sources: undefined }, kind), id: c.id, img: c.img, sources: c.sources }; }); };
+async function voice(c, kind, step, opt) {
+  step(kind === 'char' ? 'Working out how they act and talk…' : 'Finding the story threads…', 88);
+  const d = await cap.sample.json(alivePrompt(c, kind), opt);
+  return { ...clean({ ...c, ...d, name: c.name, gender: c.gender || d.gender, age: c.age !== 'unclear' ? c.age : d.age, cast: c.cast, circle: c.circle }, kind), id: c.id, img: c.img, sources: c.sources };
+}
+async function persona(o, step, opt) {
+  step('Reading your character…', 40);
+  const d = host.ready() ? await cap.sample.json(personaPrompt(o.q, o.fill), opt) : await WIKI.card({ kind: 'char', paste: o.q, q: '' }, step), c = clean(d, 'me');
+  if (!host.ready()) { const of = re => d.facts.find(f => re.test(f.about))?.text; c.years = of(/^age/i) || ''; c.gender = d.gender || ''; if (!d.name || d.name === 'New character') c.name = 'My character'; c.age = 'unclear'; }
+  const n = Number(c.years.match(/\d+/)?.[0]); if (n) c.age = n >= 18 ? 'adult' : 'minor';
+  c.id = uid(); if (!S.set.who) { S.set.who = c.id; saveSet(); }
+  return c;
+}
+const alive = (c, kind) => { if (!host.ready()) return needAI(); work(c.name, { kind, redo: c.id }, (step, opt) => voice(c, kind, step, opt)); };
 const needAI = () => sheet('Connect an AI first', `<p>Fourth Wall reads the lore by itself, but an AI writes the replies. You pick which one, and your messages go straight from this device to it.</p><div class="f"><button class="btn" style="width:100%" data-a="tab" data-v="set">Set it up</button></div>`);
 // Whatever the AI, a wiki or an imported file sends, keep only the shapes the page knows.
 function clean(d, kind) {
   const str = v => typeof v === 'string' ? v : v == null ? '' : Array.isArray(v) ? v.join('\n') : String(v);
-  const c = { name: str(d.name).slice(0, 80), series: str(d.series), role: str(d.role), tagline: str(d.tagline), color: hex(d.color), accent: hex(d.accent, mix(hex(d.color), '#101020', .6)), scene: KINDS.includes(d.scene) ? d.scene : 'city', time: TIMES.includes(d.time) ? d.time : 'dusk' };
-  if (kind === 'char') c.age = ['adult', 'minor'].includes(d.age) ? d.age : 'unclear';
-  for (const [k, , cols] of FIELDS[kind]) c[k] = !cols ? str(d[k]) : arr(d[k]).map(o => typeof o === 'string' ? { [cols[0]]: o } : o).filter(o => o && typeof o === 'object').map(o => Object.fromEntries([...cols, ...(k === 'cast' ? ['age', 'color', 'url'] : [])].map(x => [x, str(o[x])])));
+  const c = { name: str(d.name).trim().slice(0, 80) || 'No name yet', series: str(d.series), role: str(d.role), tagline: str(d.tagline), color: hex(d.color), accent: hex(d.accent, mix(hex(d.color), '#101020', .6)), scene: KINDS.includes(d.scene) ? d.scene : 'city', time: TIMES.includes(d.time) ? d.time : 'dusk' };
+  if (kind !== 'world') c.age = ['adult', 'minor'].includes(d.age) ? d.age : 'unclear';
+  for (const [k, , cols] of FIELDS[kind]) c[k] = !cols ? str(d[k]) : arr(d[k]).map(o => typeof o === 'string' ? { [cols[0]]: o } : o).filter(o => o && typeof o === 'object').map(o => Object.fromEntries([...cols, ...(PEOPLE.includes(k) ? ['age', 'color', 'url'] : [])].map(x => [x, str(o[x])])));
   c.openings = arr(d.openings).filter(o => o?.text).map(o => ({ title: str(o.title) || 'Opening', text: str(o.text) }));
   return c;
 }
 function makerSheet(kind, q = '') {
+  if (kind === 'me') return sheet('Your character', `<form data-f="make" data-v="me"><div class="f"><label for="mq">Paste or describe them</label><textarea id="mq" rows="9" required placeholder="Name: Kai&#10;Age: 19&#10;Quiet until someone he cares about is in danger. Lost his brother in the war. Fights with a broken spear…"></textarea></div>
+<label class="tg f"><span>Fill in what I left out<small>${host.ready() ? 'Your AI adds small details that fit' : 'Needs an AI connected in Settings. Without one, the app sorts what you wrote'}</small></span><input type="checkbox" id="mfill" ${host.ready() ? 'checked' : 'disabled'}></label>
+<div class="f"><button class="btn" style="width:100%">Make my profile</button></div></form>`);
   sheet(kind === 'char' ? 'New character' : 'New world', `<form data-f="make" data-v="${kind}">
 <div class="f"><label for="mq">Name or wiki link</label><textarea id="mq" required>${esc(q)}</textarea><small>If the name is common, add where they’re from: “Nami, One Piece”.</small></div>
 <label class="tg f"><span>This is my own idea<small>Describe them above and your connected AI invents the rest</small></span><input type="checkbox" id="mown"></label>
 <div class="f"><label for="mp">When in the story? (optional)</label><input id="mp" placeholder="Season 2, right after the finale"></div>
 <div class="f"><label for="mx">Anything to add or change? (optional)</label><textarea id="mx" placeholder="He survived. They run a ramen shop now."></textarea></div>
 <div class="f"><label for="mt">Or paste the page yourself (optional)</label><textarea id="mt" placeholder="Copy the text of any wiki page and drop it here. Put their name in the box at the top."></textarea></div><div class="f"><button class="btn" style="width:100%">Build it</button></div></form>
-${kind === 'char' ? '<div class="f"><button class="btn q" style="width:100%" data-a="import">Import a character card file</button><small>Works with SillyTavern and Tavo cards, PNG or JSON.</small></div>' : ''}`);
+${kind === 'char' ? '<div class="f"><button class="btn q" style="width:100%" data-a="blank">Start from a blank card</button></div><div class="f"><button class="btn q" style="width:100%" data-a="import">Import a character card file</button><small>Works with SillyTavern and Tavo cards, PNG or JSON.</small></div>' : ''}`);
 }
 
 /* ---------- card page ---------- */
-const getCard = () => (view.card === 'char' ? S.chars : S.worlds)[view.id];
+const getCard = () => shelfOf(view.card)[1][view.id];
 function cardPage() {
   const c = getCard(), char = view.card === 'char'; if (!c) return '<p class="pad">That card is gone.</p>';
-  const field = ([k, label, cols]) => !c[k]?.length ? '' : `<dt>${esc(label)}</dt><dd>${!cols ? esc(c[k]) : k === 'cast' ? c.cast.map((p, i) => `<div class="cast">${avatar(p, 'mini')}<span class="grow"><b>${esc(p.name)}</b> <span class="mu sm">${esc(p.role)}</span><br><span class="sm">${esc(p.personality)}</span></span><button class="btn q" data-a="castMake" data-v="${i}">Add</button></div>`).join('') : `<ul>${c[k].map(o => `<li>${cols.map((x, i) => i || cols.length === 1 ? esc(o[x]) : `<b>${esc(o[x])}</b> `).join('')}</li>`).join('')}</ul>`}</dd>`;
-  return `<header class="hero" style="${pic(c)}">${pic(c) ? '' : scene(c.scene, c.time, c.color, c.name)}<nav class="top"><button class="ic" data-a="tab" data-v="${char ? 'chars' : 'worlds'}" aria-label="Back">${icon('back')}</button><button class="ic" data-a="cardMenu" aria-label="More">${icon('more')}</button></nav><div><h1>${esc(c.name)}</h1><p>${esc([c.series !== c.name && c.series, c.role].filter(Boolean).join(' · '))}</p></div></header>
-<div class="pad"><p style="font-size:18px;margin-bottom:16px">${esc(c.tagline)}</p><div class="row"><button class="btn grow" data-a="newChat">${char ? 'Start talking' : 'Step inside'}</button><button class="btn q" data-a="alive">${c.openings.length ? 'Redo voice' : 'Add voice'}</button></div>${c.openings.length ? '' : `<p class="mu sm" style="margin-top:10px">Optional: “Add voice” has your AI read this lore once and write how they talk, their inner voice and three openings.</p>`}
+  const field = ([k, label, cols]) => !c[k]?.length || (k === 'acts' && !c.acts.some(x => x.does)) ? '' : `<dt>${esc(label)}</dt><dd>${!cols ? esc(c[k]) : PEOPLE.includes(k) ? c[k].map((p, i) => `<div class="cast">${avatar(p, 'mini')}<span class="grow"><b>${esc(p.name)}</b> <span class="mu sm">${esc(p.role)}</span><br><span class="sm">${esc(p.personality)}</span></span><button class="btn q" data-a="castMake" data-v="${k}:${i}">Add</button></div>`).join('') : `<ul>${c[k].filter(o => k !== 'acts' || o.does).map(o => `<li>${cols.map((x, i) => i || cols.length === 1 ? esc(o[x]) : `<b>${esc(o[x])}</b> `).join('')}</li>`).join('')}</ul>`}</dd>`;
+  return `<header class="hero" style="${pic(c)}">${pic(c) ? '' : scene(c.scene, c.time, c.color, c.name)}<nav class="top"><button class="ic" data-a="tab" data-v="${shelfOf(view.card)[2]}" aria-label="Back">${icon('back')}</button><button class="ic" data-a="cardMenu" aria-label="More">${icon('more')}</button></nav><div><h1>${esc(c.name)}</h1><p>${esc([c.series !== c.name && c.series, c.role].filter(Boolean).join(' · '))}</p></div></header>
+<div class="pad"><p style="font-size:18px;margin-bottom:16px">${esc(c.tagline)}</p>${view.card === 'me' ? `<div class="row"><button class="btn grow" data-a="playAs" ${S.set.who === c.id ? 'disabled' : ''}>${S.set.who === c.id ? 'You’re playing as them' : 'Play as them'}</button><button class="btn q" data-a="editCard">Edit</button></div>` : `<div class="row"><button class="btn grow" data-a="newChat">${char ? 'Start talking' : 'Step inside'}</button><button class="btn q" data-a="${char ? 'setup' : 'editCard'}" data-v="0">Customize</button></div>`}
+<div class="chips" style="margin-top:12px"><button class="chip" data-a="cardPic">Change picture</button>${char ? '<button class="chip" data-a="setup" data-v="3">Greetings</button>' : ''}${view.card === 'me' ? '' : `<button class="chip" data-a="alive">${c.openings.length ? 'Rewrite the AI parts' : 'Add voice and greetings'}</button>`}${char && !c.circle?.length && /fandom\.com|wiki\.gg/.test(c.sources?.[0]?.url || '') ? '<button class="chip" data-a="meet">Find the people around them</button>' : ''}</div>
 <dl>${FIELDS[view.card].map(field).join('')}${c.sources?.length ? `<dt>Read for this card</dt><dd><ul>${c.sources.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:var(--ac)">${esc(s.title)}</a></li>`).join('')}</ul><p class="mu sm" style="margin-top:8px">Text from Fandom and Wikipedia pages is by their contributors, usually shared under CC BY-SA.</p></dd>` : ''}</dl></div>`;
 }
 function editSheet() {
@@ -203,15 +234,52 @@ ${c.openings.map((o, i) => `<div class="f"><label for="e-o${i}">Opening: ${esc(o
 <div class="f"><button class="btn" style="width:100%">Save</button></div></form>`);
 }
 
+/* ---------- step by step: who, how they act, how they talk, greetings ---------- */
+const STEPS = ['Who they are', 'How they act', 'How they talk', 'Greetings'];
+const linesHtml = (text, c) => { const p = parse(text.replace(/^\s*TITLE:.*\n?/i, '')); return p.lines.map(l => l.k === 'N' ? `<p>${inline(l.text)}</p>` : `<p class="${l.k === 'T' ? 't' : 's'}" style="--c:${hex(arr(c.circle).find(x => x.name === l.who)?.color || c.color)}">${l.k === 'T' ? '' : `<b>${esc(l.who)}</b> `}${inline(l.text)}</p>`).join('') || '<div class="dots"><i></i><i></i><i></i></div>'; };
+let making = null;
+function setupPage() {
+  const c = getCard(), s = view.step; if (!c) return '<p class="pad">That card is gone.</p>';
+  const area = (k, l, rows = 5, ph = '') => `<div class="f"><label for="c-${k}">${l}</label><textarea id="c-${k}" data-c="${k}" rows="${rows}" placeholder="${ph}">${esc(c[k])}</textarea></div>`, line = (k, l, ph = '') => `<div class="f"><label for="c-${k}">${l}</label><input id="c-${k}" data-c="${k}" value="${esc(c[k])}" placeholder="${ph}"></div>`;
+  const acts = arr(c.acts).length ? c.acts : (c.acts = SITUATIONS.map(when => ({ when, does: '' })));
+  const body = [
+    () => `<div class="row" style="gap:16px"><button data-a="cardPic" aria-label="Change picture">${avatar(c, 'big')}</button><div class="grow">${line('name', 'Name')}</div></div><div class="row" style="margin-top:10px"><button class="btn q" data-a="cardPic">Change picture</button>${pic(c) ? '<button class="btn q" data-a="cardPicOff">Remove it</button>' : ''}</div>
+<div class="f"><b>Gender</b><div class="chips">${['Female', 'Male', 'Nonbinary'].map(g => chip('gender', g, (c.gender || '').toLowerCase() === g.toLowerCase())).join('')}</div><input id="c-gender" data-c="gender" value="${esc(c.gender)}" aria-label="Gender or pronouns" placeholder="Or type it, with pronouns if you like" style="margin-top:9px"></div>
+<div class="f"><b>Age group</b><div class="chips">${[['adult', 'Adult'], ['minor', 'Under 18'], ['unclear', 'Not sure']].map(([v, l]) => chip('ageg', v, c.age === v, l)).join('')}</div><small>Characters who are under 18 or “not sure” are kept out of anything romantic.</small></div>
+${line('role', 'Role', 'Exiled prince')}${line('tagline', 'One line about them')}${line('point', 'When in the story?', 'Season 2, right after the finale')}`,
+    () => `<p class="mu">What do they do in each of these moments? The AI follows this closely.</p>${acts.map((x, i) => `<div class="f"><label for="act-${i}">${esc(x.when)}</label><textarea id="act-${i}" data-act="${i}" rows="2" placeholder="What do they do or say?">${esc(x.does)}</textarea></div>`).join('')}<div class="f"><label for="act-new">Add a moment</label><div class="row"><input id="act-new" placeholder="When someone touches their sword"><button class="btn q" data-a="actAdd">Add</button></div></div>`,
+    () => `${area('personality', 'Personality', 7)}${area('voice', 'How they talk', 5, 'Short sentences. Never says sorry. Swears when nervous.')}${area('habits', 'Habits', 3)}${area('thoughts', 'Their inner voice', 3, 'What do they think but never say?')}${area('extra', 'Anything you changed from the show', 3)}`,
+    () => `<p class="mu">These start the story. Don’t like one? Regenerate it as many times as you want.</p><div class="f"><label for="gnote">What should new ones be like? (optional)</label><input id="gnote" value="${esc(view.note || '')}" placeholder="At night, they’re hurt, funny…"></div>
+${c.openings.map((o, i) => `<article class="gr"><b>${esc(o.title)}</b><div class="gt" id="g-${i}">${linesHtml(o.text, c)}</div><div class="row wrap">${making?.o === o ? '<button class="btn q" data-a="greetStop">Stop</button>' : `<button class="btn q" data-a="greet" data-v="${i}">Regenerate</button>${o.old ? `<button class="btn q" data-a="greetBack" data-v="${i}">Undo</button>` : ''}<button class="btn q" data-a="greetEdit" data-v="${i}">Edit</button><button class="btn q" data-a="greetDel" data-v="${i}">Delete</button>`}</div></article>`).join('')}
+<div class="f"><button class="btn q" style="width:100%" data-a="greet" data-v="${c.openings.length}">Make another greeting</button></div>`,
+  ][s]();
+  return `<div class="pad"><div class="hd"><div><p class="mu sm">Step ${s + 1} of ${STEPS.length}</p><h2>${STEPS[s]}</h2></div><button class="btn q" data-a="card" data-v="${view.card}:${c.id}">Done</button></div><div class="bar" style="margin:0 0 18px"><i style="width:${(s + 1) / STEPS.length * 100}%"></i></div>${body}
+<div class="row f">${s ? `<button class="btn q grow" data-a="setup" data-v="${s - 1}">Back</button>` : ''}${s < STEPS.length - 1 ? `<button class="btn grow" data-a="setup" data-v="${s + 1}">Next</button>` : '<button class="btn grow" data-a="newChat">Start talking</button>'}</div></div>`;
+}
+// Write or rewrite one greeting. `draw` repaints whichever screen asked for it.
+async function greet(c, kind, i, { note = '', me = { name: 'the reader' }, tie = '', draw, box }) {
+  if (making) return toast('Still writing one. Give it a second.'); if (!host.ready()) return needAI();
+  const fresh = !c.openings[i], o = c.openings[i] ||= { title: 'New greeting', text: '' }, keep = { ...o }, ctl = new AbortController();
+  making = { o, ctl }; o.text = ''; draw();
+  try {
+    const { text } = await cap.sample(greetPrompt(c, kind, me, tie, c.openings.filter(x => x !== o && x.text).map(x => noState(x.text)).concat(keep.text ? [noState(keep.text)] : []), note, Math.min(400, Math.max(100, S.set.opts.words || 180))), { signal: ctl.signal, onText: ({ text }) => { const b = $(box(i)); if (b) b.innerHTML = linesHtml(text, c); } });
+    const t = text.match(/^\s*TITLE:\s*(.+)/i)?.[1], body = text.replace(/^\s*TITLE:.*\n?/i, '').trim(); if (!parse(body).lines.length) throw {};
+    Object.assign(o, { title: (t || 'Greeting ' + (i + 1)).replace(/[*"“”]/g, '').slice(0, 60), text: body }, keep.text ? { old: { title: keep.title, text: keep.text } } : {});
+    put(shelfOf(kind)[0], c.id, c);
+  } catch (e) { if (fresh) c.openings.splice(c.openings.indexOf(o), 1); else Object.assign(o, keep); if (e?.code !== 'cancelled') toast(problem(e)); }
+  making = null; draw();
+}
+
 /* ---------- starting a chat ---------- */
 let nc = null;
-function newChatSheet(kind, id) { nc = { kind, id, open: 0, extra: [], world: '', role: 0, own: '', me: '', format: S.set.opts.format || 'story' }; drawNew(); }
+function newChatSheet(kind, id) { nc = { kind, id, open: 0, extra: [], world: '', role: S.set.who ? -1 : 0, own: '', me: '', ideas: [], who: S.set.who || '', format: S.set.opts.format || 'story' }; drawNew(); }
 function drawNew() {
-  const w = nc.kind === 'world', c = (w ? S.worlds : S.chars)[nc.id], others = Object.values(S.chars).filter(x => x.id !== nc.id), ops = c.openings;
-  sheet(w ? 'Step into ' + c.name : 'Meet ' + c.name, `<div class="f"><b>How it looks</b><div class="chips">${[['story', 'Story'], ['bubbles', 'Chat bubbles'], ['texts', 'Text messages']].map(([v, l]) => chip('ncFormat', v, nc.format === v, l)).join('')}</div></div>
-${nc.format === 'texts' ? '' : `<div class="f"><b>Where it begins</b>${ops.map((o, i) => `<button class="op" data-a="ncOpen" data-v="${i}" aria-pressed="${nc.open === i}"><b>${esc(o.title)}</b><span>${esc(parse(o.text).lines.map(l => l.text).join(' ').replace(/\*/g, ''))}</span></button>`).join('')}<button class="op" data-a="ncOpen" data-v="-1" aria-pressed="${nc.open === -1 || !ops.length}"><b>Write my own opening</b></button>${nc.open === -1 || !ops.length ? `<textarea id="nc-own" placeholder="We’re stuck in an elevator. It’s 2 a.m.">${esc(nc.own)}</textarea>` : ''}</div>`}
-${w && c.roles?.length ? `<div class="f"><b>Who are you?</b>${c.roles.map((r, i) => `<button class="op" data-a="ncRole" data-v="${i}" aria-pressed="${nc.role === i}"><b>${esc(r.title)}</b><span>${esc(r.text)}</span></button>`).join('')}<button class="op" data-a="ncRole" data-v="-1" aria-pressed="${nc.role === -1}"><b>Myself, or someone I describe</b></button></div>` : ''}
-${!w || nc.role === -1 || !c.roles?.length ? `<div class="f"><label for="nc-me">Who are you to them? (optional)</label><textarea id="nc-me" placeholder="An old rival who owes them money">${esc(nc.me)}</textarea></div>` : ''}
+  const w = nc.kind === 'world', c = shelfOf(nc.kind)[1][nc.id], others = Object.values(S.chars).filter(x => x.id !== nc.id), ops = c.openings, mine = Object.values(S.mes);
+  sheet(w ? 'Step into ' + c.name : 'Meet ' + c.name, `<div class="f"><b>Who are you?</b><div class="chips">${mine.map(m => chip('ncWho', m.id, nc.who === m.id, m.name)).join('')}${chip('ncWho', '', !nc.who, mine.length ? 'Nobody special' : 'Just me')}<button class="chip" data-a="ncPersona">New profile…</button></div></div>
+${w && c.roles?.length ? `<div class="f"><b>Your part</b>${c.roles.map((r, i) => `<button class="op" data-a="ncRole" data-v="${i}" aria-pressed="${nc.role === i}"><b>${esc(r.title)}</b><span>${esc(r.text)}</span></button>`).join('')}<button class="op" data-a="ncRole" data-v="-1" aria-pressed="${nc.role === -1}"><b>My own part</b></button></div>` : ''}
+${!w || nc.role === -1 || !c.roles?.length ? `<div class="f"><label for="nc-me">How do you fit into their world? (optional)</label><textarea id="nc-me" placeholder="An old rival who owes them money">${esc(nc.me)}</textarea><button class="btn q" data-a="ncIdeas" style="margin:8px 0" ${nc.thinking ? 'disabled' : ''}>${nc.thinking ? 'Thinking…' : 'Give me ideas'}</button>${nc.ideas.map((t, i) => `<button class="op" data-a="ncIdea" data-v="${i}" aria-pressed="${nc.me === t}"><span style="-webkit-line-clamp:6">${esc(t)}</span></button>`).join('')}</div>` : ''}
+<div class="f"><b>How it looks</b><div class="chips">${[['story', 'Story'], ['bubbles', 'Chat bubbles'], ['texts', 'Text messages']].map(([v, l]) => chip('ncFormat', v, nc.format === v, l)).join('')}</div></div>
+${nc.format === 'texts' ? '' : `<div class="f"><b>Where it begins</b>${ops.map((o, i) => making?.o === o ? `<div class="op gt" id="nc-g"></div>` : `<button class="op" data-a="ncOpen" data-v="${i}" aria-pressed="${nc.open === i}"><b>${esc(o.title)}</b><span ${nc.open === i ? 'style="-webkit-line-clamp:9"' : ''}>${esc(parse(o.text).lines.map(l => l.text).join(' ').replace(/\*/g, ''))}</span></button>`).join('')}<button class="op" data-a="ncOpen" data-v="-1" aria-pressed="${nc.open === -1 || !ops.length}"><b>Write my own opening</b></button>${nc.open === -1 || !ops.length ? `<textarea id="nc-own" placeholder="We’re stuck in an elevator. It’s 2 a.m.">${esc(nc.own)}</textarea>` : ''}<button class="btn q" style="margin-top:8px" data-a="ncGreet">${nc.who || nc.me ? 'Make one just for my character' : 'Make a new one'}</button></div>`}
 ${others.length ? `<div class="f"><b>Bring others along</b><div class="chips">${others.map(x => chip('ncExtra', x.id, nc.extra.includes(x.id), x.name)).join('')}</div></div>` : ''}
 ${!w && Object.keys(S.worlds).length ? `<div class="f"><b>Set it in a world</b><div class="chips">${Object.values(S.worlds).map(x => chip('ncWorld', x.id, nc.world === x.id, x.name)).join('')}</div></div>` : ''}
 <div class="f"><button class="btn" style="width:100%" data-a="ncGo">Begin</button></div>`);
@@ -219,23 +287,24 @@ ${!w && Object.keys(S.worlds).length ? `<div class="f"><b>Set it in a world</b><
 const keepNew = () => { if ($('#nc-own')) nc.own = $('#nc-own').value; if ($('#nc-me')) nc.me = $('#nc-me').value; };
 
 async function startChat() {
+  if (making) return toast('Still writing your greeting. One second.');
   keepNew();
   const w = nc.kind === 'world', c = (w ? S.worlds : S.chars)[nc.id], world = w ? nc.id : nc.world, role = w && nc.role >= 0 && c.roles?.[nc.role];
-  const chat = { id: uid(), t: Date.now(), title: w ? c.name : [c, ...nc.extra.map(i => S.chars[i])].map(x => x.name).join(', '), chars: [...(w ? [] : [nc.id]), ...nc.extra], world: world || '', last: '', memory: '', upTo: 0, opts: { ...OPTS, choices: !!world, ...S.set.opts, format: nc.format, me: role ? role.title + '. ' + role.text : nc.me.trim() } };
+  const chat = { id: uid(), t: Date.now(), title: w ? c.name : [c, ...nc.extra.map(i => S.chars[i])].map(x => x.name).join(', '), chars: [...(w ? [] : [nc.id]), ...nc.extra], world: world || '', last: '', memory: '', upTo: 0, opts: { ...OPTS, choices: !!world, ...S.set.opts, format: nc.format, who: nc.who, me: role ? role.title + '. ' + role.text : nc.me.trim() } };
   const op = c.openings[nc.open], own = nc.own.trim();
   S.chats[chat.id] = chat;
   const o = { chat, msgs: [], saved: [], busy: null, err: '' }; openLogs.set(chat.id, o);
   closeSheet();
-  if (nc.format !== 'texts' && op) { o.msgs.push({ r: 'a', alts: [op.text], i: 0 }); chat.last = preview(op.text); saveLog(o); saveChat(chat); return go({ chat: chat.id }); }
+  if (nc.format !== 'texts' && op) { const ops = c.openings.slice(0, 6), at = Math.max(0, ops.indexOf(op)); if (!ops.includes(op)) ops[0] = op; o.msgs.push({ r: 'a', alts: ops.map(x => x.text), i: at }); chat.last = preview(op.text); saveLog(o); saveChat(chat); return go({ chat: chat.id }); }
   o.msgs.push({ r: 'u', note: 1, text: nc.format === 'texts' ? 'You have their number. They text first.' : own || 'Open the first scene.' });
   saveLog(o); saveChat(chat); go({ chat: chat.id }); reply(o);
 }
 
 /* ---------- talking ---------- */
-const meOf = chat => ({ name: S.set.me.name?.trim() || 'You', desc: [S.set.me.desc, chat.opts.me].filter(Boolean).join(' ') });
+const meWho = id => { const p = S.mes[id]; return p ? { name: p.name, desc: cardText(p, 'me'), age: p.age } : { name: 'You', desc: '' }; }, meOf = chat => meWho(chat.opts.who);
 const textOf = m => m.r === 'a' ? m.alts[m.i] : m.text;
 const preview = t => parse(t).lines.filter(l => l.k !== 'T').map(l => l.text).join(' ').replace(/\*/g, '').slice(0, 120);
-const peopleOf = chat => [...chat.chars.map(i => S.chars[i]).filter(Boolean), ...arr(S.worlds[chat.world]?.cast)];
+const peopleOf = chat => { const cs = chat.chars.map(i => S.chars[i]).filter(Boolean); return [...cs, ...arr(S.worlds[chat.world]?.cast), ...cs.flatMap(c => arr(c.circle))]; };
 const lead = chat => S.chars[chat.chars[0]] || S.worlds[chat.world] || { name: chat.title };
 function person(name, chat) {
   const n = String(name).toLowerCase(), ps = peopleOf(chat), first = s => s.toLowerCase().split(/\s+/)[0];
@@ -246,15 +315,23 @@ function person(name, chat) {
 }
 const lastState = c => { for (let i = c.msgs.length - 1; i >= 0; i--) if (c.msgs[i].r === 'a') { const s = parse(textOf(c.msgs[i])).state; if (s && typeof s === 'object') return s; } return null; };
 
+// Insane memory: find the exact old moments that share rare words with what's happening now.
+function recall(c, before) {
+  if (!c.chat.opts.deepMem || before < 6) return '';
+  const words = t => new Set(t.toLowerCase().match(/[\p{L}\d]{4,}/gu) || []), old = c.msgs.slice(0, before).map(m => noState(textOf(m))), sets = old.map(words), df = {};
+  for (const s of sets) for (const x of s) df[x] = (df[x] || 0) + 1;
+  const now = words(c.msgs.slice(-3).map(m => noState(textOf(m))).join(' ')), score = sets.map((s, i) => [i, [...now].reduce((n, x) => n + (s.has(x) ? Math.log(old.length / df[x]) : 0), 0)]);
+  return score.filter(([, n]) => n > 2).sort((a, b) => b[1] - a[1]).slice(0, 6).sort((a, b) => a[0] - b[0]).map(([i]) => `(message ${i + 1}) ${old[i].slice(0, 700)}`).join('\n---\n');
+}
 function buildTurns(c, upto, nudge) {
   const { chat } = c, me = meOf(chat), chars = chat.chars.map(i => S.chars[i]).filter(Boolean), world = S.worlds[chat.world];
   let msgs = c.msgs.slice(chat.upTo, upto), size = 0, from = msgs.length;
   while (from > 0 && size < 130000) size += textOf(msgs[--from]).length;   // stays far below the 256 KB prompt cap
-  msgs = msgs.slice(from);
+  msgs = msgs.slice(from); const past = recall(c, chat.upTo + from);
   const lastA = msgs.map(m => m.r).lastIndexOf('a');
   const turns = msgs.map((m, i) => m.r === 'a' ? { role: 'assistant', content: fill(i === lastA ? textOf(m) : noState(textOf(m)), me.name) || '…' } : { role: 'user', content: (m.note ? `((${m.text}))` : m.text) + (m.roll ? `\n((Die roll for this turn, d20: ${m.roll}))` : '') });
   const end = [nudge, 'Stay in character and use the line format.'].filter(Boolean).join(' ');
-  return [{ role: 'user', content: fill(rulesPrompt(chat, chars, world, me), me.name) }, ...turns, { role: 'user', content: `((${end}))` }];
+  return [{ role: 'user', content: fill(rulesPrompt(chat, chars, world, me, past), me.name) }, ...turns, { role: 'user', content: `((${end}))` }];
 }
 
 // mode: undefined = next reply, 'redo' = another take on the last reply
@@ -264,6 +341,7 @@ async function reply(c, mode, nudge = '') {
   let m, upto = n;
   if (again) { m = last; upto = n - 1; m.alts = [...m.alts, ''].slice(-6); m.i = m.alts.length - 1; }     // 6 takes keep a block under the size cap
   else { m = { r: 'a', alts: [''], i: 0 }; c.msgs.push(m); }
+  if (upto === 0) nudge = 'Write a new opening scene that starts this story somewhere different from the usual greetings. ' + nudge;
   c.err = ''; const ctl = c.busy = new AbortController();
   drawLog(c); let ok = false;
   try {
@@ -288,7 +366,7 @@ async function remember(c) {
   c.folding = true; const from = chat.upTo, mark = c.msgs[end - 1];
   try {
     const me = meOf(chat).name, text = c.msgs.slice(from, end).map(m => (m.r === 'a' ? '' : me + ': ') + noState(textOf(m))).join('\n\n').slice(0, 180000);
-    const { text: mem } = await cap.sample(memoryPrompt(chat.memory, text));
+    const { text: mem } = await cap.sample(memoryPrompt(chat.memory, text, chat.opts.deepMem));
     if (c.msgs[end - 1] === mark && S.chats[chat.id]) { chat.memory = mem; chat.upTo = end; saveChat(chat); }
   } catch { /* tried again after the next reply */ }
   c.folding = false;
@@ -315,7 +393,7 @@ function drawMsg(c, m) {
     if (l.k === 'ROLL') { prev = ''; return `<div class="roll">${inline(l.text)}</div>`; }
     const who = person(l.who || lead(chat).name, chat), st = `style="--c:${hex(who.color)}"`, tap = l.k === 'T' && o.thoughts === 'tap' ? ' data-a="peek" role="button" tabindex="0" aria-label="Hidden thought, tap to read"' : '';
     const same = prev === who.name + l.k; prev = who.name + l.k;
-    const label = same || (o.format === 'texts' && peopleOf(chat).length < 2 && l.k === 'X') ? '' : `<span class="who">${esc(who.name)}${{ T: ' thinks', X: o.format === 'texts' ? '' : ' texts', S: '' }[l.k]}</span>`;
+    const label = same || (o.format === 'texts' && who === lead(chat) && chat.chars.length < 2 && l.k === 'X') ? '' : `<span class="who">${esc(who.name)}${{ T: ' thinks', X: o.format === 'texts' ? '' : ' texts', S: '' }[l.k]}</span>`;
     if (l.k === 'X') return `<div class="bb x" ${st}>${label}${inline(l.text)}</div>`;
     const cls = l.k === 'T' ? 't' : 's';
     if (o.format === 'bubbles') return `<div class="bl">${same ? '<span></span>' : avatar(who, 'mini')}<div class="bb ${cls}" ${st}${tap}>${label}${inline(l.text)}</div></div>`;
@@ -330,18 +408,24 @@ function drawLog(c) {
   let h = from ? `<p class="note"><button class="btn q" data-a="earlier">Show earlier messages</button></p>` : '';
   for (let i = from; i < n; i++) {
     const m = c.msgs[i];
-    h += `<div class="${msgClass(c, m)}" data-i="${i}">${drawMsg(c, m)}</div>`;
+    h += `<div class="${msgClass(c, m)} ${i >= (c.seen ?? n) ? 'new' : ''}" data-i="${i}">${drawMsg(c, m)}</div>`;
     if (!c.busy && i === picked && i !== n - 1 && !m.note) h += `<div class="acts m"><button data-a="edit" data-v="${i}">Edit</button>${m.r === 'a' ? `<button data-a="copy" data-v="${i}">Copy</button>${cap.tts ? `<button data-a="listen" data-v="${i}">Listen</button>` : ''}` : ''}<button data-a="rewind" data-v="${i}">Rewind to here</button></div>`;
   }
   if (!c.busy && lastA) h += `<div class="acts m">${last.alts.length > 1 ? `<button data-a="alt" data-v="-1" aria-label="Previous take">‹</button>${last.i + 1}/${last.alts.length}<button data-a="alt" data-v="1" aria-label="Next take">›</button>` : ''}<button data-a="redo">Redo</button><button data-a="cont">Continue</button>${cap.tts ? `<button data-a="listen" data-v="${n - 1}">Listen</button>` : ''}<button data-a="msgMore">More</button></div>`;
   if (c.err) h += `<div class="err">${esc(c.err)}${lastA ? '' : ' <button class="btn q" data-a="retry">Try again</button>'}${host.ready() ? '' : ' <button class="btn" data-a="set">Settings</button>'}</div>`;
   const ch = !c.busy && lastA && c.chat.opts.choices ? parse(fill(textOf(last), meOf(c.chat).name)).choices : [];
   if (ch.length) h += `<div class="cho">${ch.map(t => `<button data-a="choose" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
-  box.innerHTML = h; if (stick) toEnd();
+  box.innerHTML = h; c.seen = n; if (stick) toEnd();
   const g = $('#go'); g.innerHTML = icon(c.busy ? 'stop' : 'send'); g.dataset.a = c.busy ? 'stop' : 'send'; g.setAttribute('aria-label', c.busy ? 'Stop' : 'Send');
   drawState(c);
 }
-function drawLast(c) { if (cur !== c) return; const box = $('#log'), el = [...box.querySelectorAll('[data-i]')].pop(), stick = near(box); if (el) el.innerHTML = drawMsg(c, c.msgs[c.msgs.length - 1]); if (stick) toEnd(); }
+// While a reply streams in, touch only what changed, so each new line can fade in once.
+function grow(el, html) {
+  const t = document.createElement('div'); t.innerHTML = html;
+  const all = [...t.children]; all.forEach((n, i) => { const o = el.children[i]; if (!o) { n.classList.add('new'); el.append(n); } else if (o.dataset.h !== n.innerHTML || o.tagName !== n.tagName) { if (o.tagName === n.tagName && o.className.replace(' new', '') === n.className) o.innerHTML = n.innerHTML; else { n.classList.add('new'); o.replaceWith(n); } } el.children[i].dataset.h = n.innerHTML; });
+  while (all.length && el.children.length > all.length) el.lastElementChild.remove();
+}
+function drawLast(c) { if (cur !== c) return; const box = $('#log'), el = [...box.querySelectorAll('[data-i]')].pop(), stick = near(box); if (el) grow(el, drawMsg(c, c.msgs[c.msgs.length - 1])); if (stick) toEnd(); }
 const near = b => !b || b.scrollHeight - b.scrollTop - b.clientHeight < 130;
 const toEnd = () => { const b = $('#log'); if (b) b.scrollTop = b.scrollHeight; };
 
@@ -380,7 +464,6 @@ async function renderChat() {
 function director() {
   const { chat } = cur, o = chat.opts, w = !!chat.world;
   const one = (k, list) => `<div class="chips">${list.map(x => { const [v, l] = Array.isArray(x) ? x : [x, x]; return chip('opt', k + '=' + v, String(o[k]) === String(v), l); }).join('')}</div>`;
-  const many = (k, list) => `<div class="chips">${list.map(v => chip('optMany', k + '=' + v, o[k].includes(v), v)).join('')}</div>`;
   const tog = (k, l, s) => `<label class="tg"><span>${l}<small>${s}</small></span><input type="checkbox" data-o="${k}" ${o[k] ? 'checked' : ''}></label>`;
   const area = (k, l, ph, v = o[k]) => `<div class="f"><label for="d-${k}">${l}</label><textarea id="d-${k}" data-o="${k}" placeholder="${ph}">${esc(v)}</textarea></div>`;
   const at = $('#sheet').open ? $('#sheetB').scrollTop : 0;
@@ -388,22 +471,24 @@ function director() {
 <div class="f"><b>Reply length</b>${one('words', [50, 100, 200, 400, 500, 800].map(n => [n, n + ' words']))}<div class="row" style="margin-top:9px"><label for="d-words" class="mu sm">Or type a number</label><input id="d-words" data-o="words" type="number" min="20" max="1500" inputmode="numeric" value="${o.words}" style="width:110px"></div></div>
 <div class="f"><b>Layout</b>${one('format', [['story', 'Story'], ['bubbles', 'Chat bubbles'], ['texts', 'Text messages']])}</div>
 <div class="f"><b>Style</b>${one('look', LOOKS)}</div>
-<div class="f"><b>Tone</b>${many('tone', Object.keys(TONES))}</div>
-<div class="f"><b>More of</b>${many('focus', FOCUS)}</div>
+<div class="f"><b>What you want, and don’t</b><div class="wl">${Object.entries(WANTS).map(([k, [l]]) => `<div class="row" role="group" aria-label="${l}"><span class="grow">${l}</span><button class="chip" data-a="want" data-v="${k}=1" aria-pressed="${o.wants[k] === 1}">Want</button><button class="chip no" data-a="want" data-v="${k}=-1" aria-pressed="${o.wants[k] === -1}">Don’t</button></div>`).join('')}</div></div>
+${area('add', 'Anything else you want', 'A storm is coming. My cat follows us everywhere.')}${area('avoid', 'Anything else you don’t want', 'Nobody calls me “kid”. No sudden rescues.')}
+<div class="f"><b>How it treats you</b>${tog('castOn', 'Full cast', 'Other people from their show turn up and know each other')}${tog('belong', 'You’re part of the show', 'The world acts like you were always in it')}${tog('fair', 'No bias', 'No special treatment, luck or plot armour for you')}${tog('blunt', 'Anti-positivity', 'No flattery or sugarcoating. Things can go badly')}${tog('deepMem', 'Insane memory', 'Keeps far more detail and looks up exact old moments. Sends a bit more to your AI')}</div>
 <div class="f"><b>Inner thoughts</b>${one('thoughts', [['show', 'Show'], ['tap', 'Tap to reveal'], ['off', 'Off']])}</div>
 <div class="f"><b>Told as</b>${one('pov', [['second', 'You'], ['third', 'He, she, they'], ['first', 'I']])}</div>
 <div class="f"><b>Pace</b>${one('pace', ['slow burn', 'steady', 'fast'])}</div>
 <div class="f"><b>Lore</b>${one('canon', [['strict', 'Strict canon'], ['loose', 'Canon people, free plot'], ['au', 'Alternate universe']])}</div>
 <div class="f">${tog('choices', 'Suggest what to do next', 'Three options under each reply')}${tog('texts', 'Texts and letters inside the story', 'They show up as message bubbles')}${w ? tog('panel', 'Game panel and dice', 'Health, goal, items, bonds and d20 rolls') : ''}</div>
-${area('add', 'Add to the story', 'A storm is coming. My cat follows us everywhere.')}${area('change', 'Change from canon', 'Her brother never died.')}
+${area('change', 'Change from canon', 'Her brother never died.')}
 <div class="f"><label for="d-point">When in the story?</label><input id="d-point" data-o="point" value="${esc(o.point)}" placeholder="Before the final battle"></div>
-${area('me', 'Who you are here', 'A rookie detective, too curious for their own good')}
+<div class="f"><b>You’re playing as</b><div class="chips">${Object.values(S.mes).map(m => chip('opt', 'who=' + m.id, o.who === m.id, m.name)).join('')}${chip('opt', 'who=', !o.who, 'Nobody special')}</div></div>
+${area('me', 'How you fit into this story', 'A rookie detective, too curious for their own good')}
 <div class="f"><label for="d-memory">Memory</label><textarea id="d-memory" data-mem rows="5" placeholder="Fills in by itself in long chats. You can also write things here that must be remembered.">${esc(chat.memory)}</textarea></div>
 <div class="f"><b>Theme for this chat</b>${themeGrid('chatTheme', o.theme)}</div>
 <div class="f"><b>Background</b><div class="scs"><button data-a="opt" data-v="bg=auto" aria-pressed="${o.bg === 'auto'}"><span>Follow scene</span></button><button data-a="opt" data-v="bg=plain" aria-pressed="${o.bg === 'plain'}"><span>Plain</span></button>${cap.assets ? `<button data-a="bgPick" aria-pressed="${o.bg.startsWith('img:')}" ${o.bg.startsWith('img:') ? `style="background-image:url(${host.img(o.bg.slice(4))})"` : ''}><span>My picture</span></button>` : ''}${KINDS.map(k => `<button data-a="opt" data-v="bg=scene:${k}" aria-pressed="${o.bg === 'scene:' + k}">${scene(k, 'dusk', lead(chat).color, k)}<span>${k}</span></button>`).join('')}</div>
 <label for="d-dim" class="sm mu" style="font-weight:400;margin-top:10px">Fade the background behind the text</label><input type="range" id="d-dim" data-o="dim" min="30" max="96" value="${o.dim}"></div>
 <div class="f"><b>Chat name</b><input id="d-title" data-title value="${esc(chat.title)}" aria-label="Chat name"></div>
-<div class="f row wrap"><button class="btn q" data-a="defaults">Use for all new chats</button><button class="btn q" data-a="delChat">Delete chat</button></div>`);
+<div class="f row wrap"><button class="btn q" data-a="defaults">Use for all new chats</button><button class="btn q" data-a="delChat">Delete chat</button></div>`, true);
   $('#sheetB').scrollTop = at;
 }
 const themeGrid = (a, sel) => `<div class="th">${(a === 'chatTheme' ? `<button data-a="${a}" data-v="" aria-pressed="${!sel}">Same as app</button>` : '') + Object.entries(THEMES).map(([n, t]) => { return `<button data-a="${a}" data-v="${n}" aria-pressed="${sel === n}" style="background:${t.bg};color:${t.ink};font-family:'${t.hd}'">${n}<i style="background:${t.ac}"></i></button>`; }).join('')}</div>`;
@@ -420,8 +505,6 @@ function setPage() {
   const s = S.set;
   return `<div class="pad"><div class="hd"><h2>Settings</h2></div>
 ${aiForm()}
-<div class="f"><label for="s-name">Your name in stories</label><input id="s-name" data-me="name" value="${esc(s.me.name)}"></div>
-<div class="f"><label for="s-desc">About you</label><textarea id="s-desc" data-me="desc" placeholder="Looks, personality, powers. Every character will know what they can see.">${esc(s.me.desc)}</textarea></div>
 <div class="f"><b>Theme</b>${themeGrid('theme', s.theme)}</div>
 <div class="f"><label for="s-font">Font</label><select id="s-font" data-s="font"><option value="">The theme’s own</option>${FONTS.map(f => `<option ${s.font === f ? 'selected' : ''}>${f}</option>`).join('')}</select></div>
 <div class="f"><label for="s-size">Text size</label><input type="range" id="s-size" data-s="size" min="14" max="24" value="${s.size || 17}"><p id="sizeEx" style="font-size:var(--fs)">“You’re late. Sit down before the tea gets cold.”</p></div>
@@ -475,13 +558,25 @@ const A = {
   tab: v => { if ($('#sheet').open) closeSheet(); go({ tab: v }); }, close: closeSheet, askNo: () => $('#ask').close(),
   open: v => go({ chat: v }), reopen: () => renderChat(), start: (v, el) => make({ kind: el.dataset.k, q: v }), maker: v => makerSheet(v),
   jobStop: () => { job.ctl.abort(); job = null; paintJob(); render(); }, jobClear: () => { job = null; render(); }, jobRetry: () => { const { o } = job; job = null; o.redo ? alive(shelfOf(o.kind)[1][o.redo], o.kind) : make(o); },
-  card: v => { const [k, id] = v.split(':'); go({ tab: k === 'char' ? 'chars' : 'worlds', card: k, id }); },
-  castMake: v => { const w = getCard(), p = w.cast[v]; make({ kind: 'char', q: p.url || `${p.name}, ${w.series || w.name}`, point: w.point }); },
+  card: (v, el) => { const [k, id] = v.split(':'); if (el.matches('.poster')) el.style.viewTransitionName = 'hero'; go({ tab: shelfOf(k)[2], card: k, id }); },
+  setup: v => go({ ...view, step: +v }), blank: () => { const c = clean({ name: 'New character' }, 'char'); c.id = uid(); c.t = Date.now(); c.sources = []; S.chars[c.id] = c; put('chars', c.id, c); closeSheet(); go({ tab: 'chars', card: 'char', id: c.id, step: 0 }); },
+  gender: v => { const c = getCard(); c.gender = v; saveCard(c); redraw(render, '#view'); }, ageg: v => { const c = getCard(); c.age = v; saveCard(c); redraw(render, '#view'); },
+  actAdd: () => { const v = $('#act-new').value.trim(); if (!v) return; const c = getCard(); c.acts.push({ when: v, does: '' }); saveCard(c); redraw(render, '#view'); },
+  greet: v => { view.note = $('#gnote').value.trim(); const id = view.id; greet(getCard(), view.card, +v, { note: view.note, me: S.set.who ? meWho(S.set.who) : undefined, box: i => '#g-' + i, draw: () => view.id === id && view.step === 3 && redraw(render, '#view') }); },
+  greetStop: () => making?.ctl.abort(), greetBack: v => { const c = getCard(), o = c.openings[v]; Object.assign(o, { title: o.old.title, text: o.old.text, old: { title: o.title, text: o.text } }); saveCard(c); redraw(render, '#view'); },
+  greetDel: v => { const c = getCard(); confirmIt('Delete this greeting?', c.openings[v].title, 'Delete', () => { c.openings.splice(v, 1); saveCard(c); redraw(render, '#view'); }); },
+  greetEdit: v => { const o = getCard().openings[v]; sheet('Edit greeting', `<form data-f="greeting" data-v="${v}"><div class="f"><label for="gt">Title</label><input id="gt" value="${esc(o.title)}"></div><div class="f"><label for="gx">Text</label><textarea id="gx" rows="12">${esc(o.text)}</textarea><small>[N] is narration, [S:Name] is speech, [T:Name] is a thought.</small></div><div class="f"><button class="btn" style="width:100%">Save</button></div></form>`); },
+  playAs: () => { S.set.who = view.id; saveSet(); toast(`New chats will use ${getCard().name}.`); redraw(render, '#view'); },
+  meet: () => { const c = getCard(); work(c.name, { kind: 'char', redo: c.id }, async (step, opt) => { const n = await WIKI.card({ kind: 'char', q: c.sources[0].url }, step, opt.signal); return { ...c, circle: clean(n, 'char').circle }; }); },
+  ncWho: v => { keepNew(); nc.who = v; redraw(drawNew); }, ncPersona: () => { closeSheet(); go({ tab: 'you' }); makerSheet('me'); }, ncIdea: v => { keepNew(); nc.me = nc.ideas[v]; redraw(drawNew); },
+  ncIdeas: async () => { if (!host.ready()) return needAI(); keepNew(); const n = nc; n.thinking = true; redraw(drawNew); try { const c = shelfOf(n.kind)[1][n.id]; n.ideas = arr(await cap.sample.json(tiePrompt(c, n.kind, meWho(n.who)))).map(String).slice(0, 3); } catch (e) { toast(problem(e)); } n.thinking = false; if (nc === n && $('#nc-me')) { keepNew(); redraw(drawNew); } },
+  ncGreet: () => { keepNew(); const n = nc, c = shelfOf(n.kind)[1][n.id], role = n.kind === 'world' && n.role >= 0 && c.roles?.[n.role], at = c.openings.length; greet(c, n.kind, at, { me: meWho(n.who), tie: role ? role.title + '. ' + role.text : n.me, box: () => '#nc-g', draw: () => { if (nc !== n || !$('[data-a=ncGo]')) return; keepNew(); n.open = c.openings[at] ? at : 0; redraw(drawNew); } }); },
+  castMake: v => { const [k, i] = v.split(':'), w = getCard(), p = w[k][i]; make({ kind: 'char', q: p.url || `${p.name}, ${w.series || w.name}`, point: w.point }); },
   alive: () => alive(getCard(), view.card), set: () => A.tab('set'),
   cardMenu: () => sheet(getCard().name, `<div style="display:grid;gap:9px"><button class="btn q" data-a="editCard">Edit card</button>${cap.assets ? '<button class="btn q" data-a="cardPic">Choose a picture</button>' : ''}${getCard().img ? '<button class="btn q" data-a="cardPicOff">Use painted art</button>' : ''}${view.card === 'char' && cap.downloads ? '<button class="btn q" data-a="export">Save as a SillyTavern card</button>' : ''}<button class="btn q" data-a="delCard">Delete</button></div>`),
-  editCard: editSheet, cardPic: () => pickFile('image/*', async f => { const c = getCard(), id = await upload(f, 1100); if (id) { c.img = id; saveCard(c); closeSheet(); render(); } }), cardPicOff: () => { const c = getCard(); delete c.img; saveCard(c); closeSheet(); render(); },
+  editCard: editSheet, cardPic: () => pickFile('image/*', async f => { const c = getCard(), id = await upload(f, 1100); if (id) { c.img = id; saveCard(c); closeSheet(); redraw(render, '#view'); } }), cardPicOff: () => { const c = getCard(); delete c.img; saveCard(c); closeSheet(); render(); },
   export: () => exportCard(getCard()), import: () => pickFile('.json,.png,image/png,application/json', importCard),
-  delCard: () => { const c = getCard(), k = view.card; confirmIt(`Delete ${c.name}?`, 'Chats with them stay readable, but they can’t keep talking the same way. This can’t be undone.', 'Delete', () => { delete (k === 'char' ? S.chars : S.worlds)[c.id]; put(k === 'char' ? 'chars' : 'worlds', c.id, null); closeSheet(); go({ tab: k === 'char' ? 'chars' : 'worlds' }); }); },
+  delCard: () => { const c = getCard(), k = view.card; confirmIt(`Delete ${c.name}?`, k === 'me' ? 'Chats where you played them will call you “You”. This can’t be undone.' : 'Chats with them stay readable, but they can’t keep talking the same way. This can’t be undone.', 'Delete', () => { delete shelfOf(k)[1][c.id]; put(shelfOf(k)[0], c.id, null); if (S.set.who === c.id) { S.set.who = ''; saveSet(); } closeSheet(); go({ tab: shelfOf(k)[2] }); }); },
   newChat: () => newChatSheet(view.card, view.id),
   ncFormat: v => { keepNew(); nc.format = v; redraw(drawNew); }, ncOpen: v => { keepNew(); nc.open = +v; redraw(drawNew); }, ncRole: v => { keepNew(); nc.role = +v; redraw(drawNew); },
   ncExtra: v => { keepNew(); nc.extra = nc.extra.includes(v) ? nc.extra.filter(x => x !== v) : [...nc.extra, v]; redraw(drawNew); }, ncWorld: v => { keepNew(); nc.world = nc.world === v ? '' : v; redraw(drawNew); }, ncGo: startChat,
@@ -500,9 +595,9 @@ const A = {
     const VO = ['buttery', 'airy', 'glassy', 'rounded'], lines = parse(fill(textOf(cur.msgs[v]), meOf(cur.chat).name)).lines.filter(l => l.k !== 'ROLL' && (l.k !== 'T' || cur.chat.opts.thoughts === 'show')).map(l => ({ text: l.text.replace(/\*/g, '').slice(0, 1900), voice: l.who ? VO[Math.floor(rng(l.who)() * 3)] : VO[3] }));
     cap.tts.on = true; try { await cap.tts.api.speak(lines); } catch (e) { if (e?.code && !/cancel|stop|replaced/.test(e.code)) toast('Couldn’t read that aloud.'); } cap.tts.on = false;
   },
-  director, opt: v => { const i = v.indexOf('='), k = v.slice(0, i); setOpt(k, v.slice(i + 1)); director(); after(k); }, optMany: v => { const [k, x] = v.split('='), l = cur.chat.opts[k]; setOpt(k, l.includes(x) ? l.filter(y => y !== x) : [...l, x]); director(); },
+  director, opt: v => { const i = v.indexOf('='), k = v.slice(0, i); setOpt(k, v.slice(i + 1)); director(); after(k); }, want: v => { const [k, x] = v.split('='), w = { ...cur.chat.opts.wants }; if (w[k] === +x) delete w[k]; else w[k] = +x; setOpt('wants', w); director(); },
   chatTheme: v => { setOpt('theme', v); paintTheme(v || S.set.theme); director(); }, bgPick: () => pickFile('image/*', async f => { const c = cur, id = await upload(f, 1600); if (id && c === cur) { setOpt('bg', 'img:' + id); director(); drawArt(c); } }),
-  defaults: () => { const { me, add, change, point, theme, bg, format, choices, ...keep } = cur.chat.opts; S.set.opts = { ...keep, format }; saveSet(); toast('New chats will start with these settings.'); },
+  defaults: () => { const { me, who, add, avoid, change, point, theme, bg, format, choices, ...keep } = cur.chat.opts; S.set.opts = { ...keep, format }; saveSet(); toast('New chats will start with these settings.'); },
   delChat: () => { const c = cur; confirmIt('Delete this chat?', 'Every message in it will be gone for good.', 'Delete', () => { c.busy?.abort(); delete S.chats[c.chat.id]; put('chats', c.chat.id, null); c.saved.forEach((_, k) => put('logs', c.chat.id + '_' + k, null)); openLogs.delete(c.chat.id); closeSheet(); go({ tab: 'chats' }); }); },
   theme: v => { S.set.theme = v; saveSet(); redraw(render, '#view'); }, shape: v => { S.set.shape = v; saveSet(); redraw(render, '#view'); },
   aiKind: v => { Object.assign(S.set.ai, { url: { or: 'https://openrouter.ai/api/v1', lr: 'https://api.literouter.com/v1', own: 'http://localhost:1234/v1' }[v], key: '', model: '' }); saveSet(); redraw(render, '#view'); },
@@ -511,9 +606,9 @@ const A = {
   backup: async () => { try { await cap.downloads.save({ filename: `Fourth Wall backup ${new Date().toLocaleDateString('en-CA')}.json`, data: await host.backup() }); } catch (e) { if (e?.code !== 'declined') toast('Couldn’t make the backup.'); } },
   restore: () => pickFile('.json,application/json', f => confirmIt('Restore this backup?', 'Anything in the backup replaces the same character or chat here. Everything else stays.', 'Restore', async () => { try { await host.restore(await f.text(), S.set.ai); location.reload(); } catch { toast('That isn’t a Fourth Wall backup.'); } })),
 };
-const saveCard = c => put(view.card === 'char' ? 'chars' : 'worlds', c.id, c);
+const saveCard = (c, k = view.card) => put(shelfOf(k)[0], c.id, c);
 const redraw = (fn, box = '#sheetB') => { const y = $(box).scrollTop; fn(); $(box).scrollTop = y; };
-const after = k => { if (k === 'format') $('#box').placeholder = cur.chat.opts.format === 'texts' ? 'Text message' : 'Speak, or *do something*'; if (['format', 'thoughts', 'choices', 'panel'].includes(k)) drawLog(cur); if (k === 'bg' || k === 'dim') drawArt(cur); };
+const after = k => { if (k === 'format') $('#box').placeholder = cur.chat.opts.format === 'texts' ? 'Text message' : 'Speak, or *do something*'; if (['format', 'thoughts', 'choices', 'panel', 'who'].includes(k)) drawLog(cur); if (k === 'bg' || k === 'dim') drawArt(cur); };
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
@@ -523,7 +618,8 @@ document.addEventListener('click', e => {
 });
 const F = {
   quick: f => { const q = $('#quick').value.trim(); q ? make({ kind: f.dataset.v, q }) : makerSheet(f.dataset.v); },
-  make: f => { const o = { kind: f.dataset.v, q: $('#mq').value.trim(), own: $('#mown').checked, paste: $('#mt').value.trim(), point: $('#mp').value.trim(), extra: $('#mx').value.trim() }; if (!o.q) return; if (o.own && !host.ready()) return needAI(); closeSheet(); make(o); },
+  make: f => { const o = { kind: f.dataset.v, q: $('#mq').value.trim(), own: $('#mown')?.checked, paste: $('#mt')?.value.trim(), point: $('#mp')?.value.trim(), extra: $('#mx')?.value.trim(), fill: $('#mfill')?.checked }; if (!o.q) return; if (o.own && !host.ready()) return needAI(); closeSheet(); make(o); },
+  greeting: f => { const c = getCard(), o = c.openings[f.dataset.v], t = $('#gx').value.trim(); if (!t) return; Object.assign(o, { title: $('#gt').value.trim() || o.title, text: t }); saveCard(c); closeSheet(); redraw(render, '#view'); },
   steer: () => { const t = $('#stx').value.trim(); closeSheet(); reply(cur, 'redo', t && `The reader wants this take to change: ${t}`); },
   msg: f => { const m = cur.msgs[f.dataset.v], t = $('#etx').value.trim(); if (!t) return; if (m.r === 'a') { const keep = textOf(m).split('\n').filter(l => /^\s*\[(STATE|CHOICES)\]/i.test(l)); m.alts[m.i] = [t, ...keep].join('\n'); } else m.text = t; saveLog(cur); closeSheet(); drawLog(cur); },
   edit: () => {
@@ -540,7 +636,7 @@ const later = fn => { clearTimeout(typing); typing = setTimeout(fn, 500); };
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset;
   if (t.id === 'box') { drafts[view.chat] = t.value; t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; return; }
-  if (d.me) { S.set.me[d.me] = t.value; return later(saveSet); }
+  if (d.c || d.act) { const c = getCard(); if (d.c) c[d.c] = t.value; else c.acts[d.act].does = t.value; return later(() => saveCard(c, view.card)); }
   if (d.ai) { S.set.ai[d.ai] = t.type === 'checkbox' ? t.checked : t.value.trim(); return later(saveSet); }
   if (d.s) { S.set[d.s] = d.s === 'size' ? +t.value : t.value; paintTheme(S.set.theme); return later(saveSet); }
   if (!cur) return; const { chat } = cur;
@@ -566,9 +662,13 @@ async function boot() {
   if (id) { db = d; base = `data/users/${id}/lists/`; }
   // shortcut: read once at start; two devices open at the same time see each other's changes after a reload. Use onSnapshot if that matters.
   try {
-    const [c, w, h, s] = await Promise.all(['chars', 'worlds', 'chats', 'set'].map(x => readAll(x)));
-    S.chars = c; S.worlds = w; S.chats = h; if (s.main) S.set = { ...S.set, ...s.main };
-    for (const x of Object.values(h)) x.opts = { ...OPTS, ...x.opts };
+    const [c, w, h, s, y] = await Promise.all(['chars', 'worlds', 'chats', 'set', 'mes'].map(x => readAll(x)));
+    S.chars = c; S.worlds = w; S.chats = h; S.mes = y; if (s.main) S.set = { ...S.set, ...s.main };
+    const TO = { Serious: '', Funny: 'funny', Freaky: 'freaky', Dark: 'dark', Cozy: 'cozy', Epic: 'epic', Tense: 'tense', Sad: 'sad', Chaotic: 'chaos', 'Slice of life': 'cozy', Dialogue: 'talk', Action: 'fights', 'World-building': 'world', Feelings: 'feels', Mystery: 'mystery' };
+    const carry = o => { const { tone, focus, ...rest } = o; return { ...rest, wants: { ...Object.fromEntries([...arr(tone), ...arr(focus)].filter(t => TO[t]).map(t => [TO[t], 1])), ...o.wants } }; };   // version 1 kept these as two lists
+    S.set.opts = carry(S.set.opts || {});
+    const old = S.set.me; if (old && !S.set.moved) { S.set.moved = true; if (old.desc?.trim() || (old.name?.trim() && old.name.trim() !== 'You')) { const p = { ...clean({ name: old.name, personality: old.desc }, 'me'), id: uid(), t: Date.now() }; S.mes[p.id] = p; S.set.who = p.id; put('mes', p.id, p); for (const x of Object.values(h)) x.opts.who ??= p.id; } saveSet(); }
+    for (const x of Object.values(h)) x.opts = { ...OPTS, ...carry(x.opts) };
     ready = true; render();
   } catch { $('#view').innerHTML = '<div class="pad"><p>Couldn’t load your characters. Nothing was changed. Close this page and open it again in a moment.</p></div>'; }
   clearTimeout(slow);

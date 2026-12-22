@@ -120,8 +120,27 @@ dd ul{margin:0;padding-left:20px;white-space:normal}dd li{margin:5px 0}
 .cmp textarea{min-height:46px;max-height:150px;resize:none;border-radius:23px}
 .cmp .go{background:var(--ac);color:var(--ai)}
 
+/* setup, wants, motion */
+.av.big{width:96px;height:96px;font-size:34px}
+.gr{background:var(--sf);border-radius:16px;padding:14px 16px;margin-top:14px}.gr>b{font:400 19px/1.2 var(--hd)}.gt{margin:8px 0 12px;line-height:1.55}.gt p{margin:0 0 .6em}.gt .s,.gt .t{color:color-mix(in oklab,var(--c) var(--kp,58%),var(--ink))}.gt .t{font-style:italic}
+.wl .row{border-bottom:1px solid var(--ln);padding:5px 0;gap:6px}.wl .chip{padding:0 13px}.chip.no[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button{transition:transform .12s,background-color .2s,opacity .2s}button:active{transform:scale(.97)}
+.tabs{view-transition-name:tabs}.hero{view-transition-name:hero}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+@keyframes from-r{from{opacity:0;transform:translateX(26px)}}@keyframes from-l{from{opacity:0;transform:translateX(-26px)}}
+@keyframes to-r{to{opacity:0;transform:translateX(26px)}}@keyframes to-l{to{opacity:0;transform:translateX(-26px)}}
+@keyframes side{from{transform:translateX(100%)}}@keyframes rise{from{transform:translateY(60%);opacity:0}}@keyframes dim{from{opacity:0}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.24s;animation-timing-function:cubic-bezier(.3,0,.1,1);animation-fill-mode:both}
+::view-transition-group(hero){animation-duration:.34s;animation-timing-function:cubic-bezier(.3,0,.1,1)}
+[data-nav=in]::view-transition-old(root),[data-nav=right]::view-transition-old(root){animation-name:to-l}[data-nav=in]::view-transition-new(root),[data-nav=right]::view-transition-new(root){animation-name:from-r}
+[data-nav=out]::view-transition-old(root),[data-nav=left]::view-transition-old(root){animation-name:to-r}[data-nav=out]::view-transition-new(root),[data-nav=left]::view-transition-new(root){animation-name:from-l}
+.enter>#view,.enter>#log{animation:up .28s both}
+.new,.cho button{animation:up .35s both}.cho button:nth-child(2){animation-delay:.07s}.cho button:nth-child(3){animation-delay:.14s}
+#toast{animation:dim .2s both}dialog[open]{animation:rise .28s cubic-bezier(.2,.8,.2,1)}dialog[open]::backdrop{animation:dim .25s}
+
 /* sheets */
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:640px;max-height:90%;background:var(--bg);color:var(--ink);border-radius:22px 22px 0 0;overflow:hidden}
+dialog.side{margin:0 0 0 auto;width:min(92vw,440px);height:100%;max-height:none;border-radius:22px 0 0 22px}dialog.side[open]{animation-name:side}
 dialog::backdrop{background:#000a}
 dialog[open]{display:flex;flex-direction:column}
 .sh{display:flex;align-items:center;justify-content:space-between;padding:12px 8px 6px 18px}.sh h2{font-size:24px}
@@ -143,10 +162,10 @@ dialog[open]{display:flex;flex-direction:column}
 <div id="app"><div id="view"><p class="pad mu">Opening the curtain…</p></div></div>
 <dialog id="sheet" aria-labelledby="sheetT"><div class="sh"><h2 id="sheetT"></h2><button class="ic" data-a="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="sb" id="sheetB"></div></dialog>
 <dialog id="ask" aria-labelledby="askT"><div class="sb" style="padding-top:22px"><h2 id="askT" style="font-size:22px"></h2><p class="mu" id="askP" style="margin:8px 0 18px"></p><div class="row"><button class="btn grow" id="askY"></button><button class="btn q grow" data-a="askNo">Cancel</button></div></div></dialog>
-<script src="art.js"></script>
-<script src="prompts.js"></script>
-<script src="wiki.js"></script>
-<script src="device.js"></script>
-<script src="app.js"></script>
+<script src="art.js?v=2"></script>
+<script src="prompts.js?v=2"></script>
+<script src="wiki.js?v=2"></script>
+<script src="device.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
