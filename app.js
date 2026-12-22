@@ -196,7 +196,7 @@ const needAI = () => sheet('Connect an AI first', `<p>Fourth Wall reads the lore
 // Whatever the AI, a wiki or an imported file sends, keep only the shapes the page knows.
 function clean(d, kind) {
   const str = v => typeof v === 'string' ? v : v == null ? '' : Array.isArray(v) ? v.join('\n') : String(v);
-  const c = { name: str(d.name).trim().slice(0, 80) || 'No name yet', series: str(d.series), role: str(d.role), tagline: str(d.tagline), color: hex(d.color), accent: hex(d.accent, mix(hex(d.color), '#101020', .6)), scene: KINDS.includes(d.scene) ? d.scene : 'city', time: TIMES.includes(d.time) ? d.time : 'dusk' };
+  const c = { v: 3, name: str(d.name).trim().slice(0, 80) || 'No name yet', series: str(d.series), role: str(d.role), tagline: str(d.tagline), color: hex(d.color), accent: hex(d.accent, mix(hex(d.color), '#101020', .6)), scene: KINDS.includes(d.scene) ? d.scene : 'city', time: TIMES.includes(d.time) ? d.time : 'dusk' };
   if (kind !== 'world') c.age = ['adult', 'minor'].includes(d.age) ? d.age : 'unclear';
   for (const [k, , cols] of FIELDS[kind]) c[k] = !cols ? str(d[k]) : arr(d[k]).map(o => typeof o === 'string' ? { [cols[0]]: o } : o).filter(o => o && typeof o === 'object').map(o => Object.fromEntries([...cols, ...(PEOPLE.includes(k) ? ['age', 'color', 'url'] : [])].map(x => [x, str(o[x])])));
   c.openings = arr(d.openings).filter(o => o?.text).map(o => ({ title: str(o.title) || 'Opening', text: str(o.text) }));
@@ -669,6 +669,13 @@ async function boot() {
     S.set.opts = carry(S.set.opts || {});
     const old = S.set.me; if (old && !S.set.moved) { S.set.moved = true; if (old.desc?.trim() || (old.name?.trim() && old.name.trim() !== 'You')) { const p = { ...clean({ name: old.name, personality: old.desc }, 'me'), id: uid(), t: Date.now() }; S.mes[p.id] = p; S.set.who = p.id; put('mes', p.id, p); for (const x of Object.values(h)) x.opts.who ??= p.id; } saveSet(); }
     for (const x of Object.values(h)) x.opts = { ...OPTS, ...carry(x.opts) };
+    // Cards made before v3 could have two ages glued together ("15, 16" read as 1516, an adult). Split them, and trust no side character's age.
+    for (const [coll, map] of [['chars', c], ['worlds', w]]) for (const x of Object.values(map)) if (!(x.v >= 3)) {
+      const f = arr(x.facts).find(f => /^age$/i.test(f.about)), m = f?.text.match(/^(\d\d)(\d\d)\b/);
+      if (m && +m[2] >= +m[1] && m[2] - m[1] < 20) { f.text = f.text.replace(m[0], m[1] + '; ' + m[2]); x.age = +m[1] >= 18 ? 'adult' : +m[2] < 18 ? 'minor' : 'unclear'; }
+      for (const k of PEOPLE) for (const p of arr(x[k])) if (p.age === 'adult') p.age = 'unclear';
+      x.v = 3; put(coll, x.id, x);
+    }
     ready = true; render();
   } catch { $('#view').innerHTML = '<div class="pad"><p>Couldn’t load your characters. Nothing was changed. Close this page and open it again in a moment.</p></div>'; }
   clearTimeout(slow);
